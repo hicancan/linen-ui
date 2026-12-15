@@ -52,15 +52,27 @@ fun Modifier.bottomHairline(color: Color) = drawBehind { drawLine(color, Offset(
 /** A plain row under a hairline, the one list item used everywhere. A trailing lambda is what a tap does; a control
  * at its end is passed by name (trailing = …). */
 @Composable fun KeyRow(key: String?, value: String, note: String? = null, color: Color = Ink.text, chevron: Boolean = false, leading: @Composable (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null, onClick: (() -> Unit)? = null) {
+    KeyRow(key, chevron, leading, trailing, onClick) {
+        Plain(value, 14.sp, color)
+        if (note != null) Plain(note, 12.sp, Ink.muted)
+    }
+}
+
+/** Rich values such as a flow of tappable names use the same label column. */
+@Composable fun KeyRow(
+    key: String?, chevron: Boolean = false,
+    leading: @Composable (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
+) {
     val base = Modifier.fillMaxWidth().heightIn(min = Linen.Size.target.dp).topHairline(Ink.line)
     Row((if (onClick != null) base.clickable(role = Role.Button, onClick = onClick) else base).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (key != null) {
-            // A short label fits four glyphs at the user's font size. A longer key can wrap.
-            val column = with(LocalDensity.current) { 50.sp.toDp() }.coerceIn(56.dp, 88.dp)
+            // Scale one glyph before multiplying. Android scales headings and captions differently.
+            val column = with(LocalDensity.current) { 12.5.sp.toDp() * 4 + 2.dp }.coerceIn(56.dp, 88.dp)
             Plain(key, 12.5.sp, Ink.muted, modifier = Modifier.width(column))
         }
         leading?.invoke()
-        Column(Modifier.weight(1f)) { Plain(value, 14.sp, color); if (note != null) Plain(note, 12.sp, Ink.muted) }
+        Column(Modifier.weight(1f), content = content)
         trailing?.invoke()
         if (chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = Ink.faint)
     }

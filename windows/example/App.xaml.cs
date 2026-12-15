@@ -49,7 +49,7 @@ internal sealed class Directory
             mode.Text = Paint.Dark ? "浅色" : "深色";
             AutomationProperties.SetName(toggle, mode.Text);
         };
-        var tabs = Kit.Tabs([("all", "全部"), ("saved", "常用")], "all", key => { all = key == "all"; Show(); });
+        var tabs = Kit.Tabs(new[] { ("all", "全部"), ("saved", "常用") }, "all", key => { all = key == "all"; Show(); });
         field.TextChanged += (_, _) => Show();
         foreach (var (name, detail) in people)
         {

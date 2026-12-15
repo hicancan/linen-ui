@@ -2,6 +2,9 @@ package dev.linen.example
 
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import dev.linen.ui.Plain
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextLayoutResult
 import dev.linen.ui.KeyRow
 import androidx.compose.ui.input.key.Key
@@ -39,7 +42,10 @@ class ContactsTest {
         runOnUiThread {
             activity.setContent {
                 DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.55f)) {
-                    KeyRow("紧急联系人", "林溪")
+                    Column {
+                        KeyRow("紧急联系人", "林溪")
+                        KeyRow("联系电话") { Plain("未设置", 14.sp) }
+                    }
                 }
             }
         }
@@ -48,6 +54,10 @@ class ContactsTest {
         val label = layouts.single()
         check(!label.hasVisualOverflow && (0 until label.lineCount).none { label.isLineEllipsized(it) })
         onNodeWithText("林溪").assertIsDisplayed()
+        layouts.clear()
+        onNodeWithText("联系电话").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        check(layouts.single().lineCount == 1)
+        onNodeWithText("未设置").assertIsDisplayed()
         Unit
     }
 
