@@ -194,7 +194,7 @@ public static partial class Kit
             row.Children.Add(button);
         }
         if (buttons.Count > 0 && !buttons.Any(b => b.IsTabStop)) buttons[0].IsTabStop = true;
-        if (!tabs) return new Border { Child = row, Padding = new Thickness(2),
+        if (!tabs) return new Border { Child = row, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(2),
             CornerRadius = new CornerRadius(Paint.Number("radius", "control")), Background = Paint.Brush("surfaceSunken") };
         var group = new Grid { BorderBrush = Paint.Brush("line"), BorderThickness = new Thickness(0, 0, 0, 1) };
         group.Children.Add(row);
@@ -221,7 +221,7 @@ public static partial class Kit
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = key.Length > 0 ? new GridLength(64) : new GridLength(0) });
         if (key.Length == 0) grid.ColumnSpacing = 0;
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var k = Text(key, Role.Label, "muted"); k.FontSize = 14;
+        var k = Text(key, Role.Label, "muted", wrap: true); k.FontSize = 14;
         grid.Children.Add(k);
         Grid.SetColumn((FrameworkElement)value, 1); grid.Children.Add(value);
         if (open is null) return grid;

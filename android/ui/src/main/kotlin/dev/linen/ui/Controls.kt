@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -53,7 +54,11 @@ fun Modifier.bottomHairline(color: Color) = drawBehind { drawLine(color, Offset(
 @Composable fun KeyRow(key: String?, value: String, note: String? = null, color: Color = Ink.text, chevron: Boolean = false, leading: @Composable (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null, onClick: (() -> Unit)? = null) {
     val base = Modifier.fillMaxWidth().heightIn(min = Linen.Size.target.dp).topHairline(Ink.line)
     Row((if (onClick != null) base.clickable(role = Role.Button, onClick = onClick) else base).padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (key != null) Plain(key, 12.5.sp, Ink.faint, maxLines = 1, modifier = Modifier.width(56.dp))
+        if (key != null) {
+            // A short label fits four glyphs at the user's font size. A longer key can wrap.
+            val column = with(LocalDensity.current) { 50.sp.toDp() }.coerceIn(56.dp, 88.dp)
+            Plain(key, 12.5.sp, Ink.muted, modifier = Modifier.width(column))
+        }
         leading?.invoke()
         Column(Modifier.weight(1f)) { Plain(value, 14.sp, color); if (note != null) Plain(note, 12.sp, Ink.muted) }
         trailing?.invoke()

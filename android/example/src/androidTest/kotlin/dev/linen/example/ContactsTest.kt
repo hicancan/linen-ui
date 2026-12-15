@@ -1,6 +1,9 @@
 package dev.linen.example
 
 import android.view.KeyEvent
+import androidx.activity.compose.setContent
+import androidx.compose.ui.text.TextLayoutResult
+import dev.linen.ui.KeyRow
 import androidx.compose.ui.input.key.Key
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.semantics.SemanticsActions
@@ -28,6 +31,23 @@ class ContactsTest {
         saved.assertIsSelected().assertIsFocused()
         saved.performKeyInput { pressKey(Key.MoveHome) }
         all.assertIsSelected().assertIsFocused()
+        Unit
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun longRowLabelsWrapAtLargeTextSizes() = with(app) {
+        runOnUiThread {
+            activity.setContent {
+                DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(1.55f)) {
+                    KeyRow("紧急联系人", "林溪")
+                }
+            }
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        onNodeWithText("紧急联系人").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val label = layouts.single()
+        check(!label.hasVisualOverflow && (0 until label.lineCount).none { label.isLineEllipsized(it) })
+        onNodeWithText("林溪").assertIsDisplayed()
         Unit
     }
 
