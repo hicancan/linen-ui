@@ -4,6 +4,8 @@ import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import dev.linen.ui.Plain
+import dev.linen.ui.Disclosure
+import androidx.compose.runtime.*
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.TextLayoutResult
 import dev.linen.ui.KeyRow
@@ -58,6 +60,32 @@ class ContactsTest {
         onNodeWithText("联系电话").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         check(layouts.single().lineCount == 1)
         onNodeWithText("未设置").assertIsDisplayed()
+        Unit
+    }
+
+    @Test fun nestedRowsOwnOnlyTheirChildren() = with(app) {
+        runOnUiThread {
+            activity.setContent {
+                var outer by remember { mutableStateOf(false) }
+                var inner by remember { mutableStateOf(false) }
+                Column {
+                    Disclosure("分组", outer) { outer = it }
+                    if (outer) {
+                        Disclosure("常用", inner) { inner = it }
+                        if (inner) Plain("林溪")
+                    }
+                }
+            }
+        }
+        val group = onNodeWithText("分组")
+        val saved = onNodeWithText("常用")
+        group.performSemanticsAction(SemanticsActions.Expand)
+        saved.assertIsDisplayed().performClick()
+        onNodeWithText("林溪").assertIsDisplayed()
+        saved.performSemanticsAction(SemanticsActions.Collapse)
+        onNodeWithText("林溪").assertDoesNotExist()
+        group.performClick()
+        saved.assertDoesNotExist()
         Unit
     }
 

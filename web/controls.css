@@ -214,11 +214,42 @@
   .linen-tabs button, .linen-button, .linen-field input { min-height: var(--size-target); }
   .linen-choice button { min-height: calc(var(--size-target) - 6px); }
 }
+/* The native disclosure owns keyboard input, expansion and accessibility.
+   Use the direct child relationship so nested sections rotate independently. */
+details > summary,
+.linen-disclosure[aria-expanded] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+details > summary::marker { content: ""; }
+details > summary::-webkit-details-marker { display: none; }
+:is(details > summary, .linen-disclosure[aria-expanded]):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+:is(details > summary, .linen-disclosure[aria-expanded])::after {
+  content: "";
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  align-self: center;
+  margin-inline-start: auto;
+  background-color: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform var(--motion-quick) ease;
+}
+:is(details:not([open]) > summary, .linen-disclosure[aria-expanded=false]):dir(rtl)::after { transform: rotate(180deg); }
+:is(details[open] > summary, .linen-disclosure[aria-expanded=true])::after { transform: rotate(90deg); }
+
 @media (prefers-reduced-motion: reduce) {
+  :is(details > summary, .linen-disclosure[aria-expanded])::after { transition: none; }
   .linen-wait { animation: none; }
   :is(.linen-button, .linen-row, .linen-tabs button, .linen-choice button, .linen-switch, .linen-switch span, .linen-field input) { transition: none; }
 }
 @media (forced-colors: active) {
+  :is(details > summary, .linen-disclosure[aria-expanded])::after { forced-color-adjust: none; background-color: ButtonText; }
   .linen-tabs [aria-selected=true], .linen-choice [aria-checked=true] { border-block-end: 2px solid Highlight; }
   .linen-switch span { background: ButtonText; }
   .linen-switch { border: 1px solid ButtonText; }

@@ -50,6 +50,36 @@ try {
     await page.getByRole('dialog', { name: '移出常用联系人？' }).waitFor();
     await page.screenshot({ path: resolve(out, `confirm-${width}.png`) });
     await button('取消').click();
+    await page.evaluate(() => {
+      const outer = document.createElement('details');
+      outer.innerHTML = '<summary>分组</summary><details><summary>联系人</summary>内容</details>';
+      const button = document.createElement('button');
+      button.className = 'linen-disclosure';
+      button.textContent = '说明';
+      button.ariaExpanded = 'false';
+      button.onclick = () => { button.ariaExpanded = String(button.ariaExpanded !== 'true'); };
+      document.body.append(outer, button);
+    });
+    const group = page.locator('summary').first();
+    const state = node => node.evaluate(el => {
+      const marker = getComputedStyle(el, '::after');
+      return [getComputedStyle(el).listStyleType, marker.maskImage !== 'none', marker.transitionDuration, marker.transform];
+    });
+    const closed = ['none', true, '0s', 'none'];
+    assert.deepEqual(await state(group), closed);
+    await group.focus();
+    await key('Enter');
+    assert.equal(await group.evaluate(el => el.parentElement.open), true);
+    assert.equal((await state(group))[3], 'matrix(0, 1, -1, 0, 0, 0)');
+    assert.deepEqual(await state(page.locator('summary').last()), closed);
+    await key('Space');
+    assert.deepEqual(await state(group), closed);
+    const custom = page.locator('.linen-disclosure');
+    assert.deepEqual(await state(custom), closed);
+    await custom.click();
+    assert.equal((await state(custom))[3], 'matrix(0, 1, -1, 0, 0, 0)');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.equal((await state(group))[2], '0.15s');
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`${width} x ${height}: offline, arrows, input, cancel, focus, confirm and dark theme passed`);

@@ -72,8 +72,11 @@ internal sealed class Directory
             rows.Add(name, (row, action));
             list.Children.Add(row);
         }
+        var hint = Kit.Text("选择联系人可加入或移出常用列表。", Role.Label, "muted", wrap: true);
+        hint.Visibility = Visibility.Collapsed;
+        var help = Kit.Disclosure("使用说明", false, open => hint.Visibility = open ? Visibility.Visible : Visibility.Collapsed);
         var body = Kit.Column(Paint.Number("space", "xl"), Kit.Heading("通讯录", "编辑工作室", toggle), tabs,
-            Kit.Column(4, Kit.Text("查找联系人", Role.Label, "muted"), field), list, status);
+            Kit.Column(4, Kit.Text("查找联系人", Role.Label, "muted"), field), list, status, Kit.Column(0, help, hint));
         body.Padding = new Thickness(24, 36, 24, 36);
         body.MaxWidth = Paint.Number("layout", "reading");
         host.Content = body;

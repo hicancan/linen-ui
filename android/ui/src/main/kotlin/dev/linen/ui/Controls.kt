@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -74,7 +73,7 @@ fun Modifier.bottomHairline(color: Color) = drawBehind { drawLine(color, Offset(
         leading?.invoke()
         Column(Modifier.weight(1f), content = content)
         trailing?.invoke()
-        if (chevron) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = Ink.faint)
+        if (chevron) Chevron()
     }
 }
 private fun Modifier.navigation(targets: List<FocusRequester>, index: Int, select: (Int) -> Unit) =
