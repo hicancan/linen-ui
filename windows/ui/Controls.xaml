@@ -1,0 +1,19 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:linen="using:Linen.UI">
+  <ControlTemplate x:Key="LinenButton" TargetType="ButtonBase">
+    <Grid Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+          BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+          Padding="{TemplateBinding Padding}">
+      <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Foreground="{TemplateBinding Foreground}" />
+    </Grid>
+  </ControlTemplate>
+  <Style TargetType="linen:Tap">
+    <Setter Property="Template" Value="{StaticResource LinenButton}" />
+  </Style>
+  <Style TargetType="linen:SelectionButton">
+    <Setter Property="Template" Value="{StaticResource LinenButton}" />
+  </Style>
+</ResourceDictionary>

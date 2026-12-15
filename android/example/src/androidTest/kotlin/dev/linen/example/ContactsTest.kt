@@ -1,0 +1,53 @@
+package dev.linen.example
+
+import android.view.KeyEvent
+import androidx.compose.ui.input.key.Key
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import org.junit.Rule
+import org.junit.Test
+
+class ContactsTest {
+    @get:Rule val app = createAndroidComposeRule<Contacts>()
+
+    @Test fun tabFocusFollowsSelection() = with(app) {
+        val all = onNodeWithText("全部")
+        val saved = onNodeWithText("常用")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+        waitForIdle()
+        all.performSemanticsAction(SemanticsActions.RequestFocus)
+        all.assertIsFocused()
+        all.performKeyInput { pressKey(Key.DirectionRight) }
+        saved.assertIsSelected().assertIsFocused()
+        onNodeWithText("林溪").assertDoesNotExist()
+        saved.performKeyInput { pressKey(Key.DirectionLeft) }
+        all.assertIsSelected().assertIsFocused()
+        all.performKeyInput { pressKey(Key.MoveEnd) }
+        saved.assertIsSelected().assertIsFocused()
+        saved.performKeyInput { pressKey(Key.MoveHome) }
+        all.assertIsSelected().assertIsFocused()
+        Unit
+    }
+
+    @Test fun offlineDirectory() = with(app) {
+        onNodeWithText("常用").performClick().assertIsSelected()
+        onNodeWithText("林溪").assertDoesNotExist()
+        onNodeWithText("全部").performClick()
+        onNodeWithContentDescription("查找联系人").performTextInput("林")
+        onNodeWithText("林溪").performClick()
+        onNodeWithText("取消").performClick()
+        onNodeWithText("加入常用").assertExists()
+        onNodeWithText("林溪").performClick()
+        onNodeWithText("加入").performClick()
+        onNodeWithText("已将林溪加入常用联系人。").assertExists()
+        onNodeWithContentDescription("查找联系人").performTextReplacement("无匹配")
+        onNodeWithText("清空搜索").performClick()
+        onNodeWithText("林溪").assertExists()
+        onNodeWithText("常用").performClick()
+        onNodeWithText("程遥").assertDoesNotExist()
+        onNodeWithText("林溪").assertExists()
+        Unit
+    }
+}

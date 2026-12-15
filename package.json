@@ -1,0 +1,50 @@
+{
+  "name": "@hicancan/linen-ui",
+  "version": "0.1.0",
+  "description": "A shared visual language for React, Jetpack Compose and WinUI.",
+  "license": "AGPL-3.0-or-later",
+  "repository": "github:hicancan/linen-ui",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "dist/web",
+    "tokens/values.json",
+    "tokens/theme.mjs",
+    "android/ui/src/main/kotlin",
+    "dist/android",
+    "windows/ui",
+    "windows/Linen.UI.props"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/web/index.d.ts",
+      "import": "./dist/web/index.js"
+    },
+    "./style.css": "./dist/web/style.css",
+    "./tokens.json": "./tokens/values.json",
+    "./theme": "./tokens/theme.mjs"
+  },
+  "scripts": {
+    "tokens": "node tokens/build.mjs",
+    "build": "npm run tokens && tsc -p web",
+    "demo": "npm run build && esbuild web/example/main.tsx --bundle --minify --outfile=dist/example/app.js && node -e \"require('fs').copyFileSync('web/example/index.html','dist/example/index.html')\"",
+    "test": "npm run build && node --test web/*.test.mjs",
+    "verify": "npm run demo && node web/example/verify.mjs",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "react": ">=19 <20",
+    "react-dom": ">=19 <20"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "6.0.3"
+  }
+}
