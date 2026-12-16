@@ -27,7 +27,6 @@ function ensureEntry() {
 
 function finish() {
   if (stack.length || traversing || entry) return;
-  removeEventListener('popstate', popped, true);
   trail.clear();
   if (firstOpener?.isConnected && document.activeElement === document.body) firstOpener.focus({ preventScroll: true });
   firstOpener = null;
@@ -48,6 +47,11 @@ function popped(event: PopStateEvent) {
   finish();
 }
 
+/** Install before a client router. With no active surface the handler is inert. */
+export function installSurfaceNavigation() {
+  addEventListener('popstate', popped, true);
+}
+
 /** Navigation from inside a surface replaces its entry, keeping Back on the previous page. */
 export function replaceSheetRoute(url: string, loadDocument = false) {
   if (!entry || traversing || history.state?.linenSheet !== entry.id) return false;
@@ -58,6 +62,50 @@ export function replaceSheetRoute(url: string, loadDocument = false) {
   return true;
 }
 
+function enter(owner: Layer) {
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  firstOpener ??= opener;
+  stack.push(owner);
+  installSurfaceNavigation();
+  ensureEntry();
+  return opener;
+}
+
+function leave(owner: Layer) {
+  stack.splice(stack.indexOf(owner), 1);
+  // React removes an outgoing layer before mounting its replacement in the same commit.
+  queueMicrotask(() => {
+    if (stack.length) ensureEntry();
+    else if (entry && history.state?.linenSheet === entry.id && !traversing) {
+      traversing = entry.page;
+      entry = undefined;
+      history.back();
+    } else entry = undefined;
+    finish();
+  });
+}
+
+/** Give a native form the same Back behaviour as a panel. The form owns its
+ * result. Closing with Escape, Back, or without a submitter clears that result. */
+export function presentDialog(dialog: HTMLDialogElement) {
+  if (dialog.open) return;
+  const owner: Layer = { dialog, back() {
+    if (typeof dialog.requestClose === 'function') dialog.requestClose();
+    else dialog.close();
+    if (!dialog.open) owner.leaving = true;
+  } };
+  enter(owner);
+  dialog.returnValue = '';
+  const done = () => leave(owner);
+  dialog.addEventListener('close', done, { once: true });
+  try { dialog.showModal(); }
+  catch (error) {
+    dialog.removeEventListener('close', done);
+    leave(owner);
+    throw error;
+  }
+}
+
 export function useSurface(ref: RefObject<HTMLDialogElement | null>, back: () => void, dismiss?: () => void) {
   const menu = !!dismiss;
   const latest = useRef({ back, dismiss });
@@ -65,13 +113,9 @@ export function useSurface(ref: RefObject<HTMLDialogElement | null>, back: () =>
   useLayoutEffect(() => { latest.current = { back, dismiss }; });
   useLayoutEffect(() => {
     const dialog = ref.current!;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    firstOpener ??= opener;
     const owner: Layer = { dialog, back: () => latest.current.back() };
     layer.current = owner;
-    stack.push(owner);
-    addEventListener('popstate', popped, true);
-    ensureEntry();
+    const opener = enter(owner);
     const wide = matchMedia('(min-width: 960px)');
     const present = () => {
       const light = menu && wide.matches && !stack.some(other => other !== owner && other.dialog.matches(':modal'));
@@ -107,18 +151,8 @@ export function useSurface(ref: RefObject<HTMLDialogElement | null>, back: () =>
         removeEventListener('keydown', keydown);
       }
       dialog.close();
-      stack.splice(stack.indexOf(owner), 1);
       layer.current = undefined;
-      // React removes an outgoing layer before mounting its replacement in the same commit.
-      queueMicrotask(() => {
-        if (stack.length) ensureEntry();
-        else if (entry && history.state?.linenSheet === entry.id && !traversing) {
-          traversing = entry.page;
-          entry = undefined;
-          history.back();
-        } else entry = undefined;
-        finish();
-      });
+      leave(owner);
     };
   }, [ref, menu]);
   useEffect(() => { if (layer.current === current()) ensureEntry(); });

@@ -3,13 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { useSurface } from './Surface.js';
 import { Button } from './Controls.js';
 
-export function Panel({ title, closeLabel, children, onClose, footer, busy }: {
-  title: ReactNode; closeLabel?: string; children: ReactNode; footer?: ReactNode; onClose: () => void; busy?: boolean;
+export function Panel({ title, closeLabel, children, onClose, footer, busy, wide, className = '' }: {
+  title: ReactNode; closeLabel?: string; children: ReactNode; footer?: ReactNode; onClose: () => void; busy?: boolean; wide?: boolean; className?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   useSurface(dialog, () => { if (!busy) onClose(); });
-  return <dialog ref={dialog} className="linen-panel" aria-labelledby={heading} aria-busy={busy || undefined}
+  return <dialog ref={dialog} className={`linen-panel ${className}`} data-wide={wide || undefined} aria-labelledby={heading} aria-busy={busy || undefined}
     onCancel={e => { e.stopPropagation(); e.preventDefault(); if (!busy) onClose(); }}>
     <header><h2 id={heading}>{title}</h2>
       {closeLabel && <Button variant="text" disabled={busy} onClick={onClose}>{closeLabel}</Button>}

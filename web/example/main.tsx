@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Choice, Confirm, Field, LineIcon, Page, PageHeader, Notice, Row, RowGroup, Picker, Sheet, Tabs } from '../index.js';
+import { Button, Choice, Confirm, installSurfaceNavigation, presentDialog, Field, LineIcon, Page, PageHeader, Notice, Row, RowGroup, Picker, Sheet, Tabs } from '../index.js';
 import '../../dist/web/style.css';
 import './contacts.css';
 
@@ -13,6 +13,7 @@ const people = [
 function Contacts() {
   const [dark, setDark] = useState(matchMedia('(prefers-color-scheme: dark)').matches);
   const field = useRef<HTMLInputElement>(null);
+  const help = useRef<HTMLDialogElement>(null);
   const [group, setGroup] = useState<"everyone" | "team">("everyone");
   const [all, setAll] = useState(true);
   const [saved, setSaved] = useState<number[]>([1]);
@@ -58,6 +59,12 @@ function Contacts() {
         {query ? '没有匹配的联系人' : '还没有常用联系人'}</Notice>}
     </div>
     <Notice>{status || `${result.length} 位联系人 · ${result.filter(p => saved.includes(p.id)).length} 位常用`}</Notice>
+    <Button variant="text" aria-haspopup="dialog" onClick={() => presentDialog(help.current!)}>键盘操作</Button>
+    <dialog className="linen-panel" ref={help} aria-labelledby="help-title">
+      <h2 id="help-title">键盘操作</h2>
+      <p>按 Tab 移动焦点。用方向键切换分组，按 Enter 打开联系人，按 Esc 返回。</p>
+      <form method="dialog" className="linen-actions"><Button type="submit" value="ok">知道了</Button></form>
+    </dialog>
     {menu && <Sheet title={menu === 'display' ? '显示选项' : '排序方式'} menu={menu} closeLabel="关闭" backLabel="返回"
       onClose={() => setMenu(undefined)} onBack={menu === 'order' ? () => setMenu('display') : undefined}>
       {menu === 'display'
@@ -83,4 +90,5 @@ function Contacts() {
   </Page>;
 }
 
+installSurfaceNavigation();
 createRoot(document.getElementById('contacts')!).render(<Contacts />);

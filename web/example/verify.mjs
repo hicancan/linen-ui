@@ -18,6 +18,10 @@ try {
     page.on('request', req => { if (/^https?:/.test(req.url())) errors.push(req.url()); });
     await page.goto(new URL('../../dist/example/index.html', import.meta.url).href);
     await page.getByRole('heading', { name: '通讯录' }).waitFor();
+    await page.evaluate(() => {
+      window.pageBack = 0;
+      addEventListener('popstate', () => { window.pageBack++; }, true);
+    });
     const key = word => page.keyboard.press(word);
     const button = name => page.getByRole('button', { name, exact: typeof name === 'string' });
     const focused = locator => locator.evaluate(element => element === document.activeElement);
@@ -143,6 +147,22 @@ try {
     assert.equal((await state(custom))[3], 'matrix(0, 1, -1, 0, 0, 0)');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     assert.equal((await state(group))[2], '0.15s');
+    await page.waitForFunction(() => !history.state?.linenSheet);
+    const native = page.locator('dialog[aria-labelledby=help-title]');
+    for (const action of ['submit', 'back', 'escape']) {
+      await button('键盘操作').click();
+      await native.waitFor();
+      if (action === 'submit') await button('知道了').click();
+      else if (action === 'back') await page.evaluate(() => history.back());
+      else await key('Escape');
+      await page.waitForFunction(() => !history.state?.linenSheet);
+      await native.waitFor({ state: 'hidden' });
+      assert.equal(await native.evaluate(node => node.returnValue), action === 'submit' ? 'ok' : '');
+      assert(await focused(button('键盘操作')));
+    }
+    assert.equal(await page.evaluate(() => window.pageBack), 0);
+    await page.evaluate(() => { history.pushState({ page: 2 }, ''); history.back(); });
+    await page.waitForFunction(() => window.pageBack === 1);
     assert.deepEqual(errors, []);
     await context.close();
     console.log(`${width} x ${height}: offline, arrows, input, cancel, focus, confirm and dark theme passed`);

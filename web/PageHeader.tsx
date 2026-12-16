@@ -9,6 +9,7 @@ interface PageHeaderProps {
   actions?: ReactNode;
   navigation?: ReactNode;
   toolbar?: ReactNode;
+  compact?: boolean;
   className?: string;
 }
 
@@ -17,8 +18,8 @@ interface PageHeaderProps {
  * belong to the shell, actions to the current scope, tools to the view.
  * Responsive changes never remount inputs or reorder their tab stops.
  */
-export function PageHeader({ title, detail, leading, utilities, scope, actions, navigation, toolbar, className = '' }: PageHeaderProps) {
-  return <header className={`linen-header ${className}`}>
+export function PageHeader({ title, detail, leading, utilities, scope, actions, navigation, toolbar, compact, className = '' }: PageHeaderProps) {
+  return <header data-compact={compact || undefined} className={`linen-header ${className}`}>
     <div className="linen-header-main">
       <div className="linen-header-title">
         {leading && <div className="linen-leading">{leading}</div>}

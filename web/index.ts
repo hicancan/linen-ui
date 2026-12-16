@@ -6,4 +6,4 @@ export * from './PageHeader.js';
 export * from './Choice.js';
 export * from './Panel.js';
 export * from './Sheet.js';
-export { replaceSheetRoute } from './Surface.js';
+export { replaceSheetRoute, installSurfaceNavigation, presentDialog } from './Surface.js';
