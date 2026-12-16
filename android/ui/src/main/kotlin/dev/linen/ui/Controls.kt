@@ -2,6 +2,8 @@ package dev.linen.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +54,24 @@ fun Modifier.bottomHairline(color: Color) = drawBehind { drawLine(color, Offset(
     Surface(onClick, modifier.focusFrame(if (go) Ink.onBrand else Ink.brand).heightIn(min = Linen.Size.target.dp), enabled = enabled, shape = RoundedCornerShape((if (go) Linen.Radius.pill else Linen.Radius.control).dp), color = if (!enabled) Ink.sunken else if (go) Ink.brand else Ink.paper, border = if (go) null else BorderStroke(1.dp, Ink.line)) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { Plain(text, 14.sp, if (!enabled) Ink.muted else if (go) Ink.onBrand else Ink.text, FontWeight.Medium) }
     }
+
+/** Quiet page tools are aligned with the selected value. Only committing actions need a filled surface. */
+@Composable fun ToolAction(text: String, icon: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextButton(onClick, modifier.focusFrame().heightIn(min = Linen.Size.target.dp),
+        contentPadding = PaddingValues(horizontal = Linen.Space.xs.dp, vertical = Linen.Space.s.dp)) {
+        LineIcon(icon, size = 16.dp)
+        Spacer(Modifier.width(6.dp))
+        Plain(text, Linen.Type.Label.size.sp, Ink.text, FontWeight.Medium)
+    }
+}
+
+/** A previous/next affordance with a stable tap target and a keyboard focus ring. */
+@Composable fun StepAction(label: String, previous: Boolean, enabled: Boolean = true, action: () -> Unit) {
+    Box(Modifier.size(Linen.Size.target.dp).focusFrame().clickable(enabled = enabled, role = Role.Button, onClick = action)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(if (previous) Modifier.rotate(180f) else Modifier) { Chevron(color = if (enabled) Ink.muted else Ink.faint) }
+    }
+}
 
 /** Secondary actions stay with the text they act on; their touch target is larger than their visible ink. */
 @Composable fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, refresh: Boolean = false, muted: Boolean = false) =

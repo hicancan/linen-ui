@@ -1,4 +1,5 @@
 export * from './Controls.js';
+export * from './Bands.js';
 export * from './Forms.js';
 export * from './Picker.js';
 export * from './LineIcon.js';

@@ -28,7 +28,7 @@ public sealed partial class PageHeader : Panel
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
         caption = Kit.Text("", Role.Label, "muted", wrap: true);
         Detail = detail;
-        foreach (var child in new[] { leading, heading, scope, caption, actions, utilities, navigation, toolbar })
+        foreach (var child in new[] { leading, heading, caption, scope, actions, utilities, navigation, toolbar })
             if (child != null) Children.Add(child);
     }
 
@@ -43,7 +43,16 @@ public sealed partial class PageHeader : Panel
         }
     }
 
-    private readonly List<(UIElement?[] Items, double Y, double Height)> rows = [];
+    private readonly List<(UIElement?[] Items, double Y, double Height, double Baseline)> rows = [];
+    private double endColumn;
+
+    // A text picker centres its value inside its hit target. Align the ink, not the height of the button.
+    private static double? Baseline(UIElement item)
+    {
+        var text = item as TextBlock ?? (item as Tap)?.BaselineLabel;
+        return text != null && text.BaselineOffset > 0 && text.BaselineOffset <= text.DesiredSize.Height
+            ? (item.DesiredSize.Height - text.DesiredSize.Height) / 2 + text.BaselineOffset : null;
+    }
 
     protected override Size MeasureOverride(Size available)
     {
@@ -54,19 +63,23 @@ public sealed partial class PageHeader : Panel
 
     protected override Size ArrangeOverride(Size final)
     {
-        foreach (var (items, top, height) in rows)
+        foreach (var (items, top, height, baseline) in rows)
         {
             double x = 0;
             for (var i = 0; i < items.Length; i++)
             {
                 var item = items[i];
                 if (item == null || !Shown(item)) continue;
-                if (item == actions || item == utilities || item == toolbar)
-                    x = Math.Max(x, final.Width - RowWidth(items[i..]));
                 var size = item.DesiredSize;
-                var remainder = item == navigation ? RowWidth(items[(i + 1)..]) : 0;
+                if (item == actions || item == utilities || item == toolbar)
+                {
+                    var inset = (item == actions || item == toolbar) ? Math.Max(0, endColumn - size.Width) / 2 : 0;
+                    x = Math.Max(x, final.Width - RowWidth(items[i..]) - inset);
+                }
+                var remainder = item == navigation ? Math.Max(endColumn, RowWidth(items[(i + 1)..])) : 0;
                 var span = item == navigation ? Math.Max(size.Width, final.Width - remainder - (remainder > 0 ? Gap : 0)) : size.Width;
-                item.Arrange(new Rect(x, top + (height - size.Height) / 2, span, size.Height));
+                var y = Baseline(item) is { } offset ? baseline - offset : (height - size.Height) / 2;
+                item.Arrange(new Rect(x, top + y, span, size.Height));
                 x += span + Gap;
             }
         }
@@ -89,13 +102,21 @@ public sealed partial class PageHeader : Panel
         // Trailing controls align with the edge only if they fit. The same rows drive measure and arrange.
         void Row(params UIElement?[] items)
         {
-            double rowHeight = 0;
+            double rowHeight = 0, above = 0, below = 0;
             foreach (var item in items)
-                if (Shown(item)) rowHeight = Math.Max(rowHeight, item!.DesiredSize.Height);
+            {
+                if (item == null || !Shown(item)) continue;
+                var h = item.DesiredSize.Height;
+                rowHeight = Math.Max(rowHeight, h);
+                if (Baseline(item) is not { } offset) continue;
+                above = Math.Max(above, offset);
+                below = Math.Max(below, h - offset);
+            }
+            rowHeight = Math.Max(rowHeight, above + below);
             if (rowHeight == 0) return;
             if (height > 0) height += LineGap;
             widest = Math.Max(widest, RowWidth(items));
-            rows.Add((items, height, rowHeight));
+            rows.Add((items, height, rowHeight, (rowHeight + above - below) / 2));
             height += rowHeight;
         }
 
@@ -105,8 +126,17 @@ public sealed partial class PageHeader : Panel
             else { Row(first); Row(second); }
         }
 
-        if (Shown(scope) && RowWidth(leading, heading, scope, caption, actions, utilities) <= width)
-            Row(leading, heading, scope, caption, actions, utilities);
+        // A shared end column keeps tools centred over the navigation below. Drop it before wrapping content.
+        endColumn = 0;
+        if (Shown(actions) && Shown(toolbar) && Shown(navigation) && !Shown(utilities))
+        {
+            var column = Math.Max(RowWidth(actions), RowWidth(toolbar));
+            var prefix = RowWidth(leading, heading, caption, scope);
+            if (prefix + Gap + RowWidth(actions) > width || !Shown(scope)) prefix = RowWidth(leading, heading);
+            if (Math.Max(prefix, RowWidth(navigation)) + Gap + column <= width) endColumn = column;
+        }
+        if (Shown(scope) && RowWidth(leading, heading, caption, scope, actions, utilities) <= width)
+            Row(leading, heading, caption, scope, actions, utilities);
         else
         {
             if (RowWidth(leading, heading, actions, utilities) <= width)
@@ -124,7 +154,7 @@ public sealed partial class PageHeader : Panel
                 Pair(leading, heading);
                 Pair(actions, utilities);
             }
-            Pair(scope, caption);
+            Pair(caption, scope);
         }
         Pair(navigation, toolbar);
         return new Size(Math.Min(widest, width), height);

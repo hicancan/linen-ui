@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.sp
 }
 
 /** Give a long trailing action its own line before the primary text is reduced to single characters. */
-@Composable internal fun RowWithEnd(
+@Composable fun RowWithEnd(
     modifier: Modifier, end: (@Composable () -> Unit)?, body: @Composable () -> Unit,
 ) {
     Layout(modifier = modifier.fillMaxWidth(), content = {

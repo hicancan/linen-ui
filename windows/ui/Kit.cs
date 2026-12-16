@@ -16,6 +16,7 @@ public enum Role { Title, Heading, Body, Label, Caption }
 /** A pressable surface: a button with no look of its own, which takes the look it is given and lightens under the pointer. */
 public partial class Tap : Button
 {
+    internal TextBlock? BaselineLabel { get; init; }
     private Brush rest;
     private Brush? hover;
     private bool over;
@@ -94,20 +95,49 @@ public static partial class Kit
         return icon;
     }
 
-    /** A page action with a hairline, an icon, words, or both. */
-    public static Tap Button(string label, Action act, string? icon = null, double iconBox = 16, bool iconOnly = false)
+    /** A discrete operation on content, distinct from tools for navigating or adjusting the view. */
+    public static Tap Button(string label, Action act, string? icon = null, double iconBox = 16, bool iconOnly = false) =>
+        Command(label, act, icon == null ? null : Icon(icon, 14, box: iconBox), iconOnly, outlined: true);
+
+    /** A quiet toolbar target. The hover surface and focus ring occupy the entire control. */
+    public static Tap ToolAction(string label, Action act, FrameworkElement? icon = null, bool iconOnly = false) =>
+        Command(label, act, icon, iconOnly, outlined: false);
+
+    private static Tap Command(string label, Action act, FrameworkElement? icon, bool iconOnly, bool outlined)
     {
-        var row = new WrapRow { Gap = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        if (icon is not null) row.Children.Add(Icon(icon, 14, box: iconBox));
+        var row = new WrapRow { Gap = Paint.Number("space", "xs"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        if (icon != null) row.Children.Add(icon);
         if (!iconOnly) row.Children.Add(Text(label, Role.Label, wrap: true));
-        var tap = new Tap(Paint.Brush("paper"), Paint.Brush("surfaceSunken"))
+        var size = Paint.Number("size", "control");
+        var inset = iconOnly ? 0 : outlined ? 10 : Paint.Number("space", "s");
+        var tap = new Tap(outlined ? Paint.Brush("paper") : Paint.Clear, Paint.Brush("surfaceSunken"))
         {
-            Content = row, MinHeight = Paint.Number("size", "control"), MinWidth = Paint.Number("size", "control"), Padding = new Thickness(iconOnly ? 0 : 10, 0, iconOnly ? 0 : 10, 0),
-            CornerRadius = Capsule(32), BorderBrush = Paint.Brush("line"), BorderThickness = new Thickness(1),
+            Content = row, MinHeight = size, MinWidth = size, Padding = new Thickness(inset, 0, inset, 0),
+            CornerRadius = outlined ? Capsule(size) : new CornerRadius(Paint.Number("radius", "tile")),
         };
+        if (outlined) { tap.BorderBrush = Paint.Brush("line"); tap.BorderThickness = new Thickness(1); }
+        if (iconOnly) ToolTipService.SetToolTip(tap, label);
         AutomationProperties.SetName(tap, label);
         tap.Click += (_, _) => act();
         return tap;
+    }
+
+    /** Keep both steps within reach, allowing only the central value to wrap. */
+    public static Grid Stepper(string previous, Action back, FrameworkElement value, string next, Action forward)
+    {
+        var row = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var before = ToolAction(previous, back, Icon("M10,3.5 L5.5,8 L10,12.5", 14), iconOnly: true);
+        var after = ToolAction(next, forward, Icon(Chevron, 14), iconOnly: true);
+        value.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(value, 1);
+        Grid.SetColumn(after, 2);
+        row.Children.Add(before);
+        row.Children.Add(value);
+        row.Children.Add(after);
+        return row;
     }
 
     /** The primary action of a page or sheet: the shared control height, brand when it is the one to press. */

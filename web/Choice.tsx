@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 export interface Option<Key extends string> {
   key: Key; label: ReactNode; title?: string; disabled?: boolean; controls?: string; name?: string;
@@ -48,7 +48,28 @@ function Options<Key extends string>({ label, items, selected, onSelect, classNa
   const tabs = kind === 'tabs';
   const enabled = items.filter(item => !item.disabled && !item.disabledReason);
   const stop = enabled.find(item => item.key === selected) ?? enabled[0];
-  return <div className={`linen-${kind} ${className}`}
+  // A deep link and a resized viewport need the same reveal as the keyboard.
+  // Only move this strip. Scrolling the page here also moves the user's reading position.
+  const strip = useRef<HTMLDivElement>(null);
+  const index = items.findIndex(item => item.key === selected);
+  useLayoutEffect(() => {
+    const row = strip.current;
+    const item = row?.children[index];
+    if (!row || !item || kind === 'choice') return;
+    const reveal = () => {
+      if (row.scrollWidth <= row.clientWidth) return;
+      const { left, right } = item.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      const dx = left < box.left ? left - box.left : right > box.right ? right - box.right : 0;
+      if (dx) row.scrollLeft += dx;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(row);
+    observer.observe(item);
+    return () => observer.disconnect();
+  }, [index, selected, kind, items.length]);
+  return <div ref={strip} className={`linen-${kind} ${className}`}
     role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} aria-orientation="horizontal">
     {items.map(item => <button type="button" key={item.key} role={tabs ? 'tab' : 'radio'}
       title={item.title} aria-label={item.name} aria-controls={item.controls} disabled={item.disabled || !!item.disabledReason}

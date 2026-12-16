@@ -136,7 +136,8 @@ data class ChoiceOption<T>(
                     if (tabs && chosen) drawRect(ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
                 }, contentAlignment = Alignment.Center) {
                 Plain(text, if (tabs) 14.sp else 13.sp, if (!enabled) Ink.faint else if (chosen) ink else Ink.muted,
-                    if (chosen) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                    if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = if (gap == 0.dp) Modifier.padding(horizontal = Linen.Space.xs.dp) else Modifier, maxLines = 1)
             }
         } }
     }

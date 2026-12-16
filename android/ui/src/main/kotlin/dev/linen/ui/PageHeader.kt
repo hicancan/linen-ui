@@ -1,11 +1,16 @@
 package dev.linen.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -14,16 +19,28 @@ import androidx.compose.ui.unit.sp
 
 private enum class Part { Leading, Title, Scope, Actions, Utilities, Navigation, Toolbar }
 
+/** Long controls scroll independently to preserve a usable body in split screen and at large font sizes. */
+@Composable fun PageControls(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (constraints.hasBoundedHeight) {
+            val body = minOf(maxHeight * .55f, 168.dp)
+            Column(Modifier.heightIn(max = maxHeight - body).verticalScroll(rememberScrollState()), content = content)
+        } else Column(content = content)
+    }
+}
+
+private fun Placeable.baseline(): Int = this[FirstBaseline].takeUnless { it == AlignmentLine.Unspecified } ?: (height / 2)
+
 /**
- * Page-level controls belong above the view navigation. Each slot is measured once.
- * When they cannot share a row the scope and actions move together. Only the optional
- * toolbar follows the navigation on very short lines.
+ * Page scope and actions share a baseline. The toolbar centres under the actions when both fit.
+ * On smaller screens, move controls together, then wrap the toolbar before compressing navigation.
  */
 @Composable fun PageHeader(
     title: String, modifier: Modifier = Modifier, detail: String? = null,
     leading: (@Composable () -> Unit)? = null, scope: (@Composable () -> Unit)? = null,
     actions: (@Composable () -> Unit)? = null, utilities: (@Composable () -> Unit)? = null,
     navigation: (@Composable () -> Unit)? = null, toolbar: (@Composable () -> Unit)? = null,
+    navigationItems: Int = 0,
 ) {
     Layout(modifier = modifier.fillMaxWidth(), content = {
         if (leading != null) Box(Modifier.layoutId(Part.Leading)) { leading() }
@@ -39,44 +56,42 @@ private enum class Part { Leading, Title, Scope, Actions, Utilities, Navigation,
     }) { children, bounds ->
         val gap = Linen.Space.m.dp.roundToPx()
         val rowGap = Linen.Space.s.dp.roundToPx()
+        val target = Linen.Size.target.dp.roundToPx()
         val width = if (bounds.hasBoundedWidth) bounds.maxWidth else Linen.Layout.reading.dp.roundToPx()
         val slots = children.associateBy { it.layoutId }
         fun measure(part: Part, room: Int = width) =
             slots[part]?.measure(bounds.copy(minWidth = 0, minHeight = 0, maxWidth = room.coerceAtLeast(0)))
         val lead = measure(Part.Leading)
         val start = lead?.let { it.width + gap } ?: 0
-        val utility = measure(Part.Utilities, width - start - Linen.Size.target.dp.roundToPx())
+        val utility = measure(Part.Utilities, width - start - target)
         val end = width - (utility?.let { it.width + gap } ?: 0)
         val action = measure(Part.Actions)
-        val actionSize = action?.let { it.width + gap } ?: 0
-        val scopeRoom = width - actionSize
-        // Reserve a readable trigger, even when the action itself uses a full line.
-        val minTrigger = Linen.Size.target.dp.roundToPx() + 4 * 13.sp.roundToPx()
+        val tools = measure(Part.Toolbar)
+        val rail = maxOf(action?.width ?: 0, tools?.width ?: 0)
+        val scopeRoom = width - (action?.let { it.width + gap } ?: 0)
+        val minTrigger = target + 4 * Linen.Type.Label.size.sp.roundToPx()
         val group = measure(Part.Scope, if (scopeRoom >= minTrigger) scopeRoom else width)
         val groupSize = group?.let { it.width + gap } ?: 0
-        val titleRoom = end - start - actionSize - groupSize
+        val titleRoom = end - start - groupSize - if (rail > 0) rail + gap else 0
         val inline = titleRoom >= 7 * Linen.Type.Title.size.sp.roundToPx() &&
             (group == null || width >= Linen.Layout.compact.dp.roundToPx())
         val name = measure(Part.Title, if (inline) titleRoom else end - start)!!
         val headerHeight = maxOf(name.height, lead?.height ?: 0, utility?.height ?: 0)
-        val controlHeight = maxOf(group?.height ?: 0, action?.height ?: 0)
+        val wrapAction = group != null && action != null && group.width > scopeRoom
+        val ascent = maxOf(group?.baseline() ?: 0, action?.baseline() ?: 0)
+        val descent = maxOf(group?.let { it.height - it.baseline() } ?: 0, action?.let { it.height - it.baseline() } ?: 0)
+        val controlHeight = if (wrapAction) group.height + rowGap + action.height else ascent + descent
         val topHeight = if (inline) maxOf(headerHeight, controlHeight) else headerHeight
-        val wrapAction = group != null && group.width > scopeRoom && action != null
-        val controlTop = if (inline) 0 else topHeight + rowGap
-        val controlLine = when {
-            inline -> topHeight
-            wrapAction -> group.height
-            else -> controlHeight
-        }
-        val actionTop = if (wrapAction) controlTop + controlLine + rowGap else controlTop
-        val controlsBottom = when {
-            inline || controlHeight == 0 -> topHeight
-            wrapAction -> actionTop + action.height
-            else -> controlTop + controlLine
-        }
-        val tools = measure(Part.Toolbar)
-        val available = width - (tools?.let { it.width + gap } ?: 0)
-        val wrapTools = tools != null && available < 5 * Linen.Size.target.dp.roundToPx()
+        val controlTop = if (inline) (topHeight - controlHeight) / 2 else topHeight + rowGap
+        val controlsBottom = if (inline || controlHeight == 0) topHeight else controlTop + controlHeight
+
+        val controlEnd = if (inline) end else width
+        val together = action != null && tools != null && groupSize + rail <= controlEnd
+        val actionWidth = if (together) rail else action?.width ?: 0
+        val toolbarWidth = if (together) rail else tools?.width ?: 0
+        val toolEnd = if (together) controlEnd else width
+        val available = if (tools == null) width else toolEnd - toolbarWidth - gap
+        val wrapTools = tools != null && navigation != null && available < navigationItems * target
         val nav = measure(Part.Navigation, if (wrapTools) width else available)
         val navTop = if (nav == null && tools == null) controlsBottom else controlsBottom + rowGap
         val toolHeight = tools?.height ?: 0
@@ -86,12 +101,13 @@ private enum class Part { Leading, Title, Scope, Actions, Utilities, Navigation,
             lead?.placeRelative(0, (topHeight - lead.height) / 2)
             name.placeRelative(start, (topHeight - name.height) / 2)
             utility?.placeRelative(width - utility.width, (topHeight - utility.height) / 2)
-            group?.placeRelative(if (inline) end - actionSize - group.width else 0,
-                controlTop + (controlLine - group.height) / 2)
-            action?.placeRelative((if (inline) end else width) - action.width,
-                actionTop + if (wrapAction) 0 else (controlLine - action.height) / 2)
+            group?.placeRelative(if (inline) end - group.width - (if (actionWidth > 0) actionWidth + gap else 0) else 0,
+                controlTop + if (wrapAction) 0 else ascent - group.baseline())
+            action?.placeRelative(controlEnd - (actionWidth + action.width) / 2,
+                controlTop + if (wrapAction) controlHeight - action.height else ascent - action.baseline())
             nav?.placeRelative(0, navTop + (navHeight - nav.height) / 2)
-            tools?.placeRelative(width - tools.width, navTop + if (wrapTools) navHeight else (navHeight - toolHeight) / 2)
+            tools?.placeRelative(toolEnd - (toolbarWidth + tools.width) / 2,
+                navTop + if (wrapTools) navHeight else (navHeight - toolHeight) / 2)
         }
     }
 }

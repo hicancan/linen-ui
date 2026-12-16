@@ -27,6 +27,7 @@ public static partial class Kit
         face.Children.Add(arrow);
         var trigger = new Tap(Paint.Clear, Paint.Brush("surfaceSunken"))
         {
+            BaselineLabel = field ? null : value,
             Content = face, MinHeight = Paint.Number("size", "control"), HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(Paint.Number("radius", "tile")),
             Padding = field ? new Thickness(10, 6, 10, 6) : new Thickness(4, 2, 4, 2),

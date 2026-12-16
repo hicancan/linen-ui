@@ -77,7 +77,7 @@ data class PickerSearch(val label: String, val empty: String)
             .sizeIn(minWidth = Linen.Size.target.dp, minHeight = Linen.Size.target.dp)
             .padding(horizontal = if (textOnly) 0.dp else 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Plain(name, 13.sp, if (canOpen) Ink.text else Ink.faint, FontWeight.Medium,
+            Plain(name, if (textOnly) Linen.Type.Label.size.sp else 13.sp, if (canOpen) Ink.text else Ink.faint, FontWeight.Medium,
                 Modifier.weight(1f, fill = false), maxLines = if (textOnly) 1 else Int.MAX_VALUE)
             Chevron(expanded = true)
         }

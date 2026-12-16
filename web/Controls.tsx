@@ -1,7 +1,12 @@
 import { type ButtonHTMLAttributes, type ReactNode } from 'react';
 
+/** Use inside a named control. Even an isolated marker retains its parent's accessible label. */
+export function BriefLabel({ children }: { children?: ReactNode }) {
+  return <span aria-hidden="true" className="linen-brief">{children && <strong>{children}</strong>}</span>;
+}
+
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'plain' | 'primary' | 'text' | 'danger' | 'chip';
+  variant?: 'plain' | 'quiet' | 'primary' | 'text' | 'danger' | 'chip';
   busy?: boolean;
 };
 

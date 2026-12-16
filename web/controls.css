@@ -29,6 +29,29 @@
 .linen-page { box-sizing: border-box; margin-inline: auto; min-width: 0; max-width: var(--layout-content); }
 .linen-page[data-width=reading] { max-width: var(--layout-reading); }
 .linen-page[data-width=full] { max-width: none; }
+.linen-brief {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35em;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.25;
+}
+.linen-brief::before {
+  content: '';
+  flex: none;
+  width: .4em;
+  height: .4em;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.linen-brief > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
 .linen-status {
   display: grid;
   justify-items: center;
@@ -107,6 +130,35 @@
 }
 .linen-header[data-compact] :is(.linen-subtitle, .linen-header-navigation) { margin-top: 0; }
 .linen-header[data-compact] .linen-header-main { gap: var(--space-xs) var(--space-m); }
+/* The right-hand controls share an intrinsic column. Keep the navigation
+   separator full width, and let the two rows wrap independently when narrow. */
+.linen-header[data-paired] { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.linen-header[data-paired] > * { grid-column: 1 / -1; }
+.linen-header-context { display: contents; }
+@container linen-header (min-width: 600px) {
+  .linen-header-main { align-items: baseline; }
+  .linen-header-main .linen-actions { align-self: center; }
+}
+@container linen-header (min-width: 740px) {
+  .linen-header[data-paired] > :is(.linen-header-main, .linen-header-navigation) {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+  .linen-header[data-paired] .linen-header-context {
+    display: flex;
+    align-items: inherit;
+    gap: inherit;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .linen-header[data-paired] :is(.linen-actions, .linen-toolbar) {
+    grid-column: 2;
+    margin-inline-start: 0;
+    justify-self: center;
+    justify-content: center;
+  }
+  .linen-header[data-paired] .linen-tabs { justify-self: start; max-width: 100%; }
+}
 @container linen-header (width < 740px) {
   .linen-header-main, .linen-header[data-compact] .linen-header-main { column-gap: var(--space-s); }
 }
@@ -135,6 +187,16 @@
   line-height: 1.35;
   font-weight: 500;
 }
+.linen-button[data-variant=quiet] {
+  border: 0;
+  background-color: transparent;
+  padding: var(--space-xs) var(--space-s);
+  color: var(--ink);
+  font-size: var(--type-label-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.linen-button[data-variant=quiet] > svg { flex: none; color: var(--muted); }
 .linen-button[data-variant=chip] {
   padding: 6px var(--space-m);
   min-height: var(--size-search);

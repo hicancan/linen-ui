@@ -31,16 +31,24 @@
 
 短列表的说明随选项保留，选择变化时它不会跟着移动。长列表允许搜索和试读，确认前不提交选择，禁用条件就近说明。窄屏从底部打开详情，桌面菜单可锚定在当前按钮旁。关闭子页恢复触发行，离开整组恢复最初的按钮。Web 的 `Sheet` 用 `menu` 标明页面、用行的 `action` 恢复焦点。编辑页省略 `menu`，在原生模态框内完成输入。应用在浮层中进入新地址时可调用 `replaceSheetRoute`，避免返回时经过空的过渡页。
 
+### 窄列、短时段和工具栏
+
+标题与范围同排时共用文字基线，摘要可独立换行。宽屏页头的两行工具共用右侧一列。导航切换与日常管理采用无框的轻量操作，确认、提交等主要动作保留强调色。只有明确指出交互后果的标签才适合单独显示。
+
+固定高度的区域应先收起说明，再改用圆点与单行标题。放不下一行时仅保留标记。宿主始终提供完整的可访问名称与打开详情的操作。在时间轴上，两个相邻区间各自最多借用中间空白的一半，重叠区间保持原有层次。
+
+Web 用 `fitBands` 计算容纳区间，用 `BriefLabel` 展示短标签。Android 用 `TrackSpan` 和 `CompactLabel`，Windows 用 `FittedLabel`。区域坐标、字号和测量单位取自各端实际布局。
+
 ## 安装同一版
 
-[0.3.1 的发行文件](https://github.com/hicancan/linen-ui/releases/tag/v0.3.1)有三种。可以只取需要的一种。三个客户端放在同一代码库时，也可只锁定一次 npm 压缩包，它含前端模块、Kotlin 源文件和 Windows 构建资源。两种接法任选其一，避免重复编入。
+[0.3.2 的发行文件](https://github.com/hicancan/linen-ui/releases/tag/v0.3.2)有三种。可以只取需要的一种。三个客户端放在同一代码库时，也可只锁定一次 npm 压缩包，它含前端模块、Kotlin 源文件和 Windows 构建资源。两种接法任选其一，避免重复编入。
 
 ### Web
 
 使用 React 19 和 React DOM 19。以下命令从发行页安装，提交更新的锁文件。
 
 ```sh
-npm install https://github.com/hicancan/linen-ui/releases/download/v0.3.1/hicancan-linen-ui-0.3.1.tgz
+npm install https://github.com/hicancan/linen-ui/releases/download/v0.3.2/hicancan-linen-ui-0.3.2.tgz
 ```
 
 ```tsx
@@ -62,11 +70,11 @@ export function Directory({ view, pick }: { view: string; pick: (key: string) =>
 
 ### Android
 
-示例使用 JDK 21、Android SDK 37.0 和 Compose，最低 API 26。将 `linen-ui-0.3.1.aar` 放入应用模块的 `libs/`。直接使用 AAR 时需显式引入依赖。
+示例使用 JDK 21、Android SDK 37.0 和 Compose，最低 API 26。将 `linen-ui-0.3.2.aar` 放入应用模块的 `libs/`。直接使用 AAR 时需显式引入依赖。
 
 ```kotlin
 dependencies {
-    implementation(files("libs/linen-ui-0.3.1.aar"))
+    implementation(files("libs/linen-ui-0.3.2.aar"))
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
@@ -91,7 +99,7 @@ fun Directory(scope: String, pick: (String) -> Unit) {
 
 ### Windows
 
-使用启用了 WinUI 的 .NET 10 项目。将 `Linen.UI.0.3.1.nupkg` 放入本地 NuGet 源，在项目文件中添加 `<PackageReference Include="Linen.UI" Version="0.3.1" />`。包中的源文件、主题和 XAML 由应用一起编译。若使用 npm 压缩包，改为导入其中的 `windows/Linen.UI.props`。
+使用启用了 WinUI 的 .NET 10 项目。将 `Linen.UI.0.3.2.nupkg` 放入本地 NuGet 源，在项目文件中添加 `<PackageReference Include="Linen.UI" Version="0.3.2" />`。包中的源文件、主题和 XAML 由应用一起编译。若使用 npm 压缩包，改为导入其中的 `windows/Linen.UI.props`。
 
 在 [App.xaml](windows/example/App.xaml) 里将 `ms-appx:///Linen/Controls.xaml` 合并到 `XamlControlsResources` 之后。创建视图之前构建资源字典。
 
@@ -113,7 +121,7 @@ var tabs = Kit.Tabs([("all", "全部"), ("saved", "常用")], "all", key => Show
 | --- | --- |
 | [Web](web/example/main.tsx) | Node 24，`npm test`，`npm run verify`。默认用 Edge，指定 `LINEN_BROWSER=chrome` 可改为 Chrome。生成的 `dist/example/index.html` 可直接打开 |
 | [Android](android/example/src/main/kotlin/dev/linen/example/Contacts.kt) | 在 `android/` 执行 `./gradlew :ui:assembleRelease :example:installDebug`，连接测试机后执行 `./gradlew :example:connectedDebugAndroidTest` |
-| [Windows](windows/example/App.xaml.cs) | 在 Windows 执行 `dotnet build windows/example/Contacts.csproj -c Release -p:Platform=x64 -r win-x64`，运行输出目录的 `Linen.Example.exe`。打包用 `dotnet pack windows/Linen.UI.csproj -p:PackageVersion=0.3.1` |
+| [Windows](windows/example/App.xaml.cs) | 在 Windows 执行 `dotnet build windows/example/Contacts.csproj -c Release -p:Platform=x64 -r win-x64`，运行输出目录的 `Linen.Example.exe`。打包用 `dotnet pack windows/Linen.UI.csproj -p:PackageVersion=0.3.2` |
 
 用方向键在「全部」和「常用」间切换，确认焦点跟随选中项。搜索「林」，取消加入后列表应保持原样。再确认加入并切到「常用」，新联系人应在结果里。输入无匹配的名字，再清空输入，检查空状态、焦点和原有选择。窄窗口、大字号和深色下重复一次。
 
