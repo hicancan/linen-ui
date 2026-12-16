@@ -38,9 +38,16 @@
       </Setter.Value>
     </Setter>
   </Style>
-  <DataTemplate x:Key="LinenOptionRow">
-    <linen:OptionView />
-  </DataTemplate>
+  <Style TargetType="linen:OptionResults">
+    <Setter Property="ItemContainerStyle" Value="{StaticResource LinenOptionItem}" />
+    <Setter Property="ItemTemplate">
+      <Setter.Value>
+        <DataTemplate>
+          <linen:OptionView />
+        </DataTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style TargetType="linen:Tap">
     <Setter Property="Template" Value="{StaticResource LinenButton}" />
   </Style>

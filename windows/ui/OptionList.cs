@@ -5,11 +5,15 @@ using Windows.System;
 
 namespace Linen.UI;
 
+/// <summary>Its XAML style supplies both templates. Looking up and casting untyped
+/// resource objects in managed code loses their projection in NativeAOT apps.</summary>
+public sealed partial class OptionResults : ListView { }
+
 /// <summary>A searchable single choice. Filtering changes the visible rows only.
 /// Use in a PanelHost menu or on a page. Only realised rows construct controls.</summary>
 public sealed partial class OptionList : StackPanel
 {
-    private readonly ListView results = new() { MaxHeight = 360, SelectionMode = ListViewSelectionMode.Single };
+    private readonly OptionResults results = new() { MaxHeight = 360, SelectionMode = ListViewSelectionMode.Single };
     private readonly TextBlock empty;
     private readonly IReadOnlyList<Option> all;
     private readonly Action<string> changed;
@@ -29,8 +33,6 @@ public sealed partial class OptionList : StackPanel
         Children.Add(Kit.SearchField(Filter));
         Children.Add(results);
         Children.Add(empty);
-        results.ItemContainerStyle = (Style)Application.Current.Resources["LinenOptionItem"];
-        results.ItemTemplate = (DataTemplate)Application.Current.Resources["LinenOptionRow"];
         AutomationProperties.SetName(results, label);
         selected = Resolve(chosen);
         results.ContainerContentChanging += (_, e) =>
