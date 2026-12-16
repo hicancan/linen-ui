@@ -136,15 +136,15 @@ public static partial class Kit
         AutomationProperties.SetName(tap, label); tap.Click += (_, _) => act(); return tap;
     }
 
-    /** One choice among a few (.picks button): brand ground when chosen. */
+    /** A compact toggle or quick action. Reserve solid brand for the primary action. */
     public static Tap Pick(string label, bool on, Action act, double height = 32)
     {
-        var words = Text(label, Role.Label, on ? "onBrand" : "ink", wrap: true);
+        var words = Text(label, Role.Label, on ? "onBrandContainer" : "ink", bold: on, wrap: true);
         words.HorizontalAlignment = HorizontalAlignment.Center; words.VerticalAlignment = VerticalAlignment.Center; words.FontSize = 13;
-        var tap = new Tap(on ? Paint.Brush("brand") : Paint.Brush("paper"), on ? null : Paint.Brush("surfaceSunken"))
+        var tap = new Tap(on ? Paint.Brush("brandContainer") : Paint.Brush("paper"), on ? null : Paint.Brush("surfaceSunken"))
         {
             Content = words, MinHeight = height, Padding = new Thickness(12, 0, 12, 0), CornerRadius = Capsule(height),
-            BorderBrush = on ? Paint.Brush("brand") : Paint.Brush("line"), BorderThickness = new Thickness(1),
+            BorderBrush = on ? Paint.Faded("brand", .55) : Paint.Brush("line"), BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetName(tap, label);
         tap.Click += (_, _) => act();

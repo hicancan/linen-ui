@@ -7,3 +7,4 @@ export * from './Choice.js';
 export * from './Panel.js';
 export * from './Sheet.js';
 export { replaceSheetRoute, installSurfaceNavigation, presentDialog } from './Surface.js';
+export * from './TextPicker.js';

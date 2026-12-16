@@ -55,16 +55,23 @@ class ContactsSelectionTest {
         app.onNodeWithText("深色").assertIsDisplayed()
         app.onNodeWithText("常用").performClick().assertIsSelected()
         app.onNodeWithText("陈舟").assertIsDisplayed()
-        option("所有人").assertIsSelected()
-        option("协作组").performClick().assertIsSelected()
+        trigger().assertTextContains("所有人")
+        app.onNodeWithText("默认分组").assertDoesNotExist()
+        trigger().performClick()
+        option("所有人").assertIsSelected().assertTextContains("默认分组")
+        option("协作组").performClick()
+        trigger().assertTextContains("协作组")
         app.onNodeWithText("陈舟").assertIsDisplayed()
         app.onNodeWithText("常用").assertIsSelected()
         app.onNodeWithText("全部").performClick()
         app.onNodeWithText("林溪").assertIsDisplayed()
         app.onNodeWithText("程遥").assertDoesNotExist()
-        option("所有人").performClick()
-        app.onNodeWithText("程遥").assertIsDisplayed()
+        trigger().performClick()
+        option("所有人").assertIsNotSelected().assertTextContains("默认分组")
         app.onAllNodes(role(Role.RadioButton) and isSelected()).assertCountEquals(1)
+        option("所有人").performClick()
+        trigger().assertTextContains("所有人")
+        app.onNodeWithText("程遥").assertIsDisplayed()
     }
 
     @Test fun focusDoesNotSelectAndArrowsSkipDisabledChoices() {
@@ -152,23 +159,29 @@ class ContactsSelectionTest {
         app.onNodeWithText("全部").assertIsSelected()
     }
 
-    @Test fun themeKeepsBothSelectionAndBrandColour() {
+    @Test fun segmentedSelectionKeepsItsSoftBackgroundWhenPressedAndWhenThemeChanges() {
         display(420, 1f) {
             var dark by remember { mutableStateOf(false) }
-            LinenTheme(if (dark) DarkColors else LightColors) { Directory(dark) { dark = !dark } }
+            var selected by remember { mutableStateOf("all") }
+            LinenTheme(if (dark) DarkColors else LightColors) {
+                Column {
+                    Choice("成员", listOf(ChoiceOption("all", "所有人"), ChoiceOption("team", "协作组")), selected) { selected = it }
+                    TextAction(if (dark) "浅色" else "深色", { dark = !dark })
+                }
+            }
         }
         fun sample() = option("协作组").assertIsSelected().captureToImage().toPixelMap().let {
             it[it.width / 10, it.height / 2].toArgb()
         }
         option("协作组").performClick()
-        assertEquals(LightColors.primary.toArgb(), sample())
+        assertEquals(LightColors.primaryContainer.toArgb(), sample())
         app.onNodeWithText("深色").performClick()
-        assertEquals(DarkColors.primary.toArgb(), sample())
+        assertEquals(DarkColors.primaryContainer.toArgb(), sample())
         option("协作组").performTouchInput { down(center) }
-        assertEquals(DarkColors.primary.toArgb(), sample())
+        assertEquals(DarkColors.primaryContainer.toArgb(), sample())
         option("协作组").performTouchInput { up() }
         app.onNodeWithText("浅色").performClick()
-        assertEquals(LightColors.primary.toArgb(), sample())
+        assertEquals(LightColors.primaryContainer.toArgb(), sample())
     }
 
     @Test fun sharedHeaderKeepsScopeAboveNavigationWhenToolsAndCurrentSelectionChange() {
@@ -180,7 +193,7 @@ class ContactsSelectionTest {
                 detail = "编辑工作室",
                 leading = { TextAction("返回", {}) },
                 utilities = { Chip("我", {}) },
-                scope = { Choice("联系人分组", groups, group) { group = it } },
+                scope = { TextPicker("联系人分组", group, groups) { group = it } },
                 actions = { TextAction("管理分组", {}) },
                 navigation = { TextTabs(listOf("list" to "列表", "groups" to "分组"), tab) { tab = it } },
                 toolbar = if (tab == "list") { { TextAction("新增联系人", {}) } } else null,
@@ -246,6 +259,43 @@ class ContactsSelectionTest {
         option("所有成员").assertIsSelected().assertIsFocused()
     }
 
+
+    @Test fun filtersScrollToTheSelectedItemAndIndependentOptionsDoNotDeselectEachOther() {
+        val items = (1..8).map { it to "分组 $it" }
+        var selected by mutableIntStateOf(8)
+        val checked = mutableStateListOf(1)
+        display(240, 2f) {
+            Column {
+                TextFilter("分组", items, selected) { selected = it }
+                MultiChoice(listOf(1 to "收藏", 2 to "置顶"), { it in checked }) {
+                    if (!checked.remove(it)) checked.add(it)
+                }
+            }
+        }
+        option("分组 8").assertIsDisplayed().assertIsSelected()
+        app.runOnIdle { selected = 1 }
+        option("分组 1").assertIsDisplayed().assertIsSelected()
+        app.onNodeWithText("置顶").performClick().assertIsOn()
+        app.onNodeWithText("收藏").assertIsOn()
+    }
+
+    @Test fun pickerSearchesTheHiddenNoteAndOffersManagementWithoutCommittingAValue() {
+        var managed = 0
+        display(240, 2f) {
+            TextPicker("选择分组", 1, listOf(ChoiceOption(1, "团队成员", "编辑工作室"), ChoiceOption(2, "校友", "协会")),
+                search = PickerSearch("搜索分组", "无匹配"), action = MenuCommand("管理分组") { managed++ }) {
+                error("Opening management must not change the selected group")
+            }
+        }
+        val button = app.onNodeWithContentDescription("选择分组")
+        button.assertTextContains("团队成员").performClick()
+        app.onNodeWithContentDescription("搜索分组").performTextInput("协会")
+        option("校友").assertTextContains("协会").assertIsNotSelected()
+        app.onNodeWithText("管理分组").performClick()
+        button.assertTextContains("团队成员")
+        app.onNodeWithText("编辑工作室").assertDoesNotExist()
+        app.runOnIdle { assertEquals(1, managed) }
+    }
 
     @Test fun generatedOutlinesRenderInsideRowsWithoutDuplicatingTheLabel() {
         display(420, 1f) {

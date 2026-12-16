@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Choice, Confirm, installSurfaceNavigation, presentDialog, Field, LineIcon, Page, PageHeader, Notice, Row, RowGroup, Picker, Sheet, Tabs } from '../index.js';
+import { Button, Choice, TextPicker, Confirm, installSurfaceNavigation, presentDialog, Field, LineIcon, Page, PageHeader, Notice, Row, RowGroup, Picker, Sheet, Tabs } from '../index.js';
 import '../../dist/web/style.css';
 import './contacts.css';
 
@@ -39,7 +39,7 @@ function Contacts() {
   }
   return <Page width="reading">
     <PageHeader title="通讯录" detail="编辑工作室"
-      scope={<Choice label="联系人分组" items={[{key: 'everyone', label: '所有人'}, {key: 'team', label: '协作组'}]}
+      scope={<TextPicker label="联系人分组" items={[{key: 'everyone', label: '所有人'}, {key: 'team', label: '协作组'}]}
         selected={group} onSelect={setGroup} />}
       actions={<Button variant="chip" onClick={() => {
         document.documentElement.dataset.theme = dark ? 'light' : 'dark';
@@ -62,7 +62,7 @@ function Contacts() {
     <Button variant="text" aria-haspopup="dialog" onClick={() => presentDialog(help.current!)}>键盘操作</Button>
     <dialog className="linen-panel" ref={help} aria-labelledby="help-title">
       <h2 id="help-title">键盘操作</h2>
-      <p>按 Tab 移动焦点。用方向键切换分组，按 Enter 打开联系人，按 Esc 返回。</p>
+      <p>按 Tab 移动焦点。打开分组后用方向键浏览，按 Enter 选定，按 Esc 返回。</p>
       <form method="dialog" className="linen-actions"><Button type="submit" value="ok">知道了</Button></form>
     </dialog>
     {menu && <Sheet title={menu === 'display' ? '显示选项' : '排序方式'} menu={menu} closeLabel="关闭" backLabel="返回"

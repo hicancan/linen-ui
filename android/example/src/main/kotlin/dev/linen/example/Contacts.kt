@@ -66,7 +66,7 @@ private val people = listOf("林溪" to "插画与绘本", "陈舟" to "摄影",
     ) {
         PageHeader("通讯录", detail = "编辑工作室",
             scope = {
-                Choice("联系人分组", listOf(ChoiceOption("everyone", "所有人"), ChoiceOption("team", "协作组")), group) {
+                TextPicker("联系人分组", group, listOf(ChoiceOption("everyone", "所有人", "默认分组"), ChoiceOption("team", "协作组"))) {
                     group = it
                     status = null
                 }

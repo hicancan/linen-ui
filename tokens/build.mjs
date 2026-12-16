@@ -20,7 +20,8 @@ function kotlin(values, indent = '    ') {
 const android = new URL('../dist/android/', import.meta.url);
 const web = new URL('../dist/web/', import.meta.url);
 await Promise.all([mkdir(android, { recursive: true }), mkdir(web, { recursive: true })]);
-const styles = await readFile(new URL('../web/controls.css', import.meta.url), 'utf8');
+const styles = (await Promise.all(['controls', 'selection'].map(name =>
+  readFile(new URL(`../web/${name}.css`, import.meta.url), 'utf8')))).join('\n');
 await writeFile(new URL('Linen.kt', android),
   `package dev.linen.ui\n\nobject Linen {\n${kotlin(values)}\n}\n`);
 await writeFile(new URL('style.css', web), `@layer linen {\n${variables()}\n${styles}\n}\n`);

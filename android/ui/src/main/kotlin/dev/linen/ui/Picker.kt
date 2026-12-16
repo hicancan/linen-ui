@@ -18,9 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,39 +49,42 @@ data class PickerSearch(val label: String, val empty: String)
     Picker(label, value, options, modifier, enabled, search, placeholder, rememberSaveable { mutableStateOf(false) }, onChange)
 }
 
+/** A page scope or toolbar value. Descriptions belong in the menu, never in the single-line trigger. */
+@Composable fun <T> TextPicker(
+    label: String, value: T, options: List<ChoiceOption<T>>, modifier: Modifier = Modifier,
+    enabled: Boolean = true, search: PickerSearch? = null, placeholder: String? = null,
+    action: MenuCommand? = null, onChange: (T) -> Unit,
+) {
+    Picker(label, value, options, modifier, enabled, search, placeholder, rememberSaveable { mutableStateOf(false) },
+        onChange, textOnly = true, action = action)
+}
+
 @Composable internal fun <T> Picker(
     label: String, value: T, options: List<ChoiceOption<T>>, modifier: Modifier,
     enabled: Boolean, search: PickerSearch?, placeholder: String?,
-    expandedState: MutableState<Boolean>, onChange: (T) -> Unit,
+    expandedState: MutableState<Boolean>, onChange: (T) -> Unit, textOnly: Boolean = false, action: MenuCommand? = null,
 ) {
     var expanded by expandedState
     val current = options.firstOrNull { it.id == value }
     val name = current?.label ?: placeholder ?: label
-    val canOpen = enabled && options.isNotEmpty()
+    val canOpen = enabled && (options.isNotEmpty() || action != null)
     val open = expanded && canOpen
     LaunchedEffect(canOpen) { if (!canOpen) expanded = false }
-    // Keep the trigger height steady when just one value carries an annotation.
-    val minimum = if (options.any { it.detail != null }) {
-        val measure = rememberTextMeasurer()
-        with(LocalDensity.current) {
-            val labelHeight = measure.measure(name, TextStyle(fontSize = 13.sp, lineHeight = 13.sp * 1.4f), softWrap = false).size.height
-            val noteHeight = measure.measure(options.firstNotNullOf { it.detail },
-                TextStyle(fontSize = 12.sp, lineHeight = 12.sp * 1.4f), softWrap = false).size.height
-            maxOf(Linen.Size.target.dp, (labelHeight + noteHeight + 2 * 6.dp.roundToPx()).toDp())
-        }
-    } else Linen.Size.target.dp
-    Surface(modifier, color = Ink.paper, shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, Ink.line)) {
-        Row(Modifier.returnFocus(open).semantics {
+    @Composable fun Trigger(outer: Modifier) {
+        Row(outer.returnFocus(open).semantics {
             if (label.isNotEmpty()) contentDescription = label
         }.clickable(enabled = canOpen, role = Role.Button) { expanded = true }
-            .heightIn(min = minimum).padding(horizontal = 10.dp, vertical = 6.dp),
+            .sizeIn(minWidth = Linen.Size.target.dp, minHeight = Linen.Size.target.dp)
+            .padding(horizontal = if (textOnly) 0.dp else 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Column(Modifier.weight(1f, fill = false)) {
-                Plain(name, 13.sp, if (canOpen) Ink.text else Ink.faint)
-                current?.detail?.let { Plain(it, 12.sp, Ink.muted) }
-            }
+            Plain(name, 13.sp, if (canOpen) Ink.text else Ink.faint, FontWeight.Medium,
+                Modifier.weight(1f, fill = false), maxLines = if (textOnly) 1 else Int.MAX_VALUE)
             Chevron(expanded = true)
         }
+    }
+    if (textOnly) Trigger(modifier)
+    else Surface(modifier, color = Ink.paper, shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, Ink.line)) {
+        Trigger(Modifier)
     }
     if (open) PlainSheet(label, { expanded = false }) {
         var query by rememberSaveable { mutableStateOf("") }
@@ -98,7 +99,7 @@ data class PickerSearch(val label: String, val empty: String)
             state.scrollToItem(if (query.isEmpty()) visible.indexOf(current).coerceAtLeast(0) else 0)
         }
         if (visible.isEmpty() && search != null) Notice(search.empty)
-        LazyColumn(Modifier.fillMaxWidth().selectableGroup(), state = state,
+        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).selectableGroup(), state = state,
             verticalArrangement = Arrangement.spacedBy(Linen.Space.xs.dp)) {
             itemsIndexed(visible) { _, item ->
                 ChoiceTile(item, item.id == value, enabled, Modifier.fillMaxWidth(), 12.dp, multiline = true) {
@@ -106,6 +107,15 @@ data class PickerSearch(val label: String, val empty: String)
                     if (item.id != value) onChange(item.id)
                 }
             }
+        }
+        if (action != null) {
+            Box(Modifier.fillMaxWidth().topHairline(Ink.line)) {
+                TextAction(action.label, enabled = action.disabledReason == null, onClick = {
+                    expanded = false
+                    action.invoke()
+                })
+            }
+            action.disabledReason?.let { Plain(it, 12.sp, Ink.muted) }
         }
     }
 }

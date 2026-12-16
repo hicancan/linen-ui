@@ -131,9 +131,10 @@ public sealed partial class OptionView : StackPanel
 
     internal void Show(Option item, bool selected)
     {
-        Background = selected ? Paint.Brush("brand") : Paint.Clear;
-        label.Foreground = Paint.Brush(selected ? "onBrand" : "ink");
-        note.Foreground = reason.Foreground = Paint.Brush(selected ? "onBrand" : "muted");
+        Background = selected ? Paint.Brush("brandContainer") : Paint.Clear;
+        label.Foreground = Paint.Brush(selected ? "onBrandContainer" : "ink");
+        label.FontWeight = selected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        note.Foreground = reason.Foreground = Paint.Brush("muted");
         label.Text = item.Label;
         note.Text = item.Note ?? "";
         note.Visibility = note.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;

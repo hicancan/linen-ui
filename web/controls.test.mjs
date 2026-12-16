@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as el } from 'react';
 import { renderToStaticMarkup as render } from 'react-dom/server';
-import { Row, Picker, StatusView, PageHeader, Tabs, Choice, LineIcon, Button, Field, SelectField, TextareaField, Switch, Confirm, Notice, SegmentedProgress } from '../dist/web/index.js';
+import { Row, Picker, StatusView, PageHeader, Tabs, Choice, ToggleGroup, TextFilter, TextPicker, LineIcon, Button, Field, SelectField, TextareaField, Switch, Confirm, Notice, SegmentedProgress } from '../dist/web/index.js';
 import { theme, variables } from '../tokens/theme.mjs';
 
 function brightness(hex) {
@@ -30,7 +30,7 @@ test('themes only override authored leaves', () => {
 });
 
 test('one reachable choice, even if the selected item was disabled', () => {
-  for (const component of [Tabs, Choice]) {
+  for (const component of [Tabs, Choice, TextFilter]) {
     const html = render(el(component,{ items:[{key:'a',label:'A',disabled:true},{key:'b',label:'B'}], selected:'a', label:'Pick', onSelect(){} }));
     assert.equal(html.match(/tabindex="0"/gi)?.length,1);
     assert.match(html,/tabIndex="0"[^>]*>B/i);
@@ -103,4 +103,18 @@ test('a disabled long choice preserves the visible value without submitting or r
   assert.match(html,/Prague/);
   assert.match(html,/<input .*disabled=""/);
   assert.doesNotMatch(html,/<dialog/);
+});
+
+test('a compact scope keeps notes in the list and multi-select preserves independent values', () => {
+  const items = [{key:'a',label:'Alpha',note:'Current'}, {key:'b',label:'Beta'}, {key:'c',label:'Gamma',disabledReason:'Offline'}];
+  const scope = render(el(TextPicker,{ label:'Scope', selected:'b', items, onSelect() {} }));
+  const [button, list] = scope.split('</button>', 2);
+  assert.match(button, /aria-haspopup="listbox"/);
+  assert.match(button, />Beta</);
+  assert.doesNotMatch(button, /Current|Alpha/);
+  assert.match(list, /Current/);
+  assert.match(scope, /Offline/);
+  const multi = render(el(ToggleGroup,{ label:'Days', selected:['a','b'], items, onToggle() {} }));
+  assert.equal(multi.match(/aria-pressed="true"/g)?.length, 2);
+  assert.doesNotMatch(multi, /radiogroup/);
 });

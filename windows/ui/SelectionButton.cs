@@ -22,13 +22,21 @@ public sealed record Option(string Key, string Label, string? Note = null, strin
     }
 }
 
+internal enum SelectionStyle { Segment, Tabs, Filter, Menu }
+
 public static partial class Kit
 {
     public static SelectionGroup Choice(string label, IReadOnlyList<Option> options, string chosen, Action<string> pick) =>
-        new(label, options, chosen, pick, false, 2, null);
+        new(label, options, chosen, pick, SelectionStyle.Segment, 2, null);
 
     public static SelectionGroup Tabs(string label, IReadOnlyList<Option> tabs, string chosen, Action<string> pick,
-        double gap = 22, string? separateBefore = null) => new(label, tabs, chosen, pick, true, gap, separateBefore);
+        double gap = 22, string? separateBefore = null) => new(label, tabs, chosen, pick, SelectionStyle.Tabs, gap, separateBefore);
+
+    public static SelectionGroup TextFilter(string label, IReadOnlyList<Option> options, string chosen, Action<string> pick) =>
+        new(label, options, chosen, pick, SelectionStyle.Filter, Paint.Number("space", "m"), null);
+
+    public static SelectionGroup TextFilter(IReadOnlyList<(string Key, string Label)> options, string chosen, Action<string> pick, string label = "") =>
+        TextFilter(label, options.Select(o => new Option(o.Key, o.Label)).ToArray(), chosen, pick);
 
     public static SelectionGroup Choice(IReadOnlyList<(string Key, string Label)> options, string chosen, Action<string> pick, string label = "") =>
         Choice(label, options.Select(o => new Option(o.Key, o.Label)).ToArray(), chosen, pick);
@@ -43,24 +51,26 @@ public sealed partial class SelectionGroup : Grid
 {
     private readonly List<SelectionButton> items = [];
     private readonly Action<string> changed;
-    internal bool Tabs { get; }
+    internal SelectionStyle Mode { get; }
+    internal bool Tabs => Mode == SelectionStyle.Tabs;
     public bool FocusSelection(FocusState state = FocusState.Keyboard) => items.Find(item => item.IsTabStop)?.Focus(state) == true;
     private SelectionButton selected = null!;
 
     internal SelectionGroup(string label, IReadOnlyList<Option> options, string chosen, Action<string> pick,
-        bool tabs, double gap, string? separateBefore)
+        SelectionStyle mode, double gap, string? separateBefore)
     {
         Option.Validate(options);
-        Tabs = tabs;
+        Mode = mode;
         changed = pick;
         AutomationProperties.SetName(this, label);
-        var row = new WrapRow { Gap = gap, RowGap = tabs ? 0 : gap, EqualHeight = true };
-        if (tabs)
+        Panel row = mode == SelectionStyle.Menu ? new StackPanel() :
+            new WrapRow { Gap = gap, RowGap = mode == SelectionStyle.Segment ? gap : 0, EqualHeight = true };
+        if (Tabs)
         {
             BorderThickness = new Thickness(0, 0, 0, 1);
             BorderBrush = Paint.Brush("line");
         }
-        else
+        else if (mode == SelectionStyle.Segment)
         {
             Background = Paint.Brush("surfaceSunken");
             Padding = new Thickness(2);
@@ -94,7 +104,7 @@ public sealed partial class SelectionGroup : Grid
 
     internal void Choose(SelectionButton button)
     {
-        if (!button.IsEnabled || selected == button) return;
+        if (!button.IsEnabled || (selected == button && Mode != SelectionStyle.Menu)) return;
         SelectedKey = button.Key;
         changed(button.Key);
     }
@@ -108,9 +118,10 @@ public sealed partial class SelectionGroup : Grid
             index = (index + step + items.Count) % items.Count;
             var next = items[index];
             if (!next.IsEnabled) continue;
+            if (Mode == SelectionStyle.Menu) from.IsTabStop = false;
             next.IsTabStop = true;
             next.Focus(FocusState.Keyboard);
-            Choose(next);
+            if (Mode != SelectionStyle.Menu) Choose(next);
             return;
         }
     }
@@ -134,7 +145,7 @@ public sealed partial class SelectionButton : ToggleButton
     private readonly SelectionGroup group;
     private readonly TextBlock text;
     private readonly TextBlock? note, reason;
-    private readonly Rectangle? indicator;
+    private readonly FrameworkElement? indicator;
     public string Key { get; }
 
     internal SelectionButton(SelectionGroup group, Option option, bool divider)
@@ -142,10 +153,13 @@ public sealed partial class SelectionButton : ToggleButton
         Key = option.Key;
         this.group = group;
         var tab = group.Tabs;
+        var menu = group.Mode == SelectionStyle.Menu;
+        var inset = tab ? 0 : group.Mode == SelectionStyle.Filter ? 2 : 10;
         UseSystemFocusVisuals = true;
         MinWidth = tab ? 32 : Paint.Number("size", "target");
         MinHeight = Paint.Number("size", "control");
-        Padding = new Thickness(tab ? 0 : 10, 0, tab ? 0 : 10, 0);
+        Padding = new Thickness(inset, 0, inset, 0);
+        HorizontalAlignment = menu ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         CornerRadius = new CornerRadius(tab ? 0 : Paint.Number("radius", "control") - 2);
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
@@ -153,9 +167,8 @@ public sealed partial class SelectionButton : ToggleButton
         BorderBrush = Paint.Clear;
         var cell = new Grid();
         text = Kit.Text(option.Label, Role.Label, wrap: true);
-        text.FontWeight = FontWeights.SemiBold;
-        text.TextAlignment = TextAlignment.Center;
-        var words = new WrapRow { Gap = 6, RowGap = 0, HorizontalAlignment = HorizontalAlignment.Center };
+        text.TextAlignment = menu ? TextAlignment.Left : TextAlignment.Center;
+        var words = new WrapRow { Gap = 6, RowGap = 2, HorizontalAlignment = menu ? HorizontalAlignment.Left : HorizontalAlignment.Center };
         words.Children.Add(text);
         if (!string.IsNullOrEmpty(option.Note))
         {
@@ -181,11 +194,21 @@ public sealed partial class SelectionButton : ToggleButton
             indicator = new Rectangle { Height = 2, Fill = Paint.Brush("brand"), VerticalAlignment = VerticalAlignment.Bottom };
             cell.Children.Add(indicator);
         }
+        if (menu)
+        {
+            cell.ColumnSpacing = Paint.Number("space", "m");
+            cell.ColumnDefinitions.Add(new ColumnDefinition());
+            cell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+            indicator = Kit.Icon("M2.5,8 L6,11.5 L13.5,4", 16, "brand");
+            Grid.SetColumn(indicator, 1);
+            cell.Children.Add(indicator);
+        }
         Content = cell;
         ProtectedCursor = InputSystemCursor.Create(IsEnabled ? InputSystemCursorShape.Hand : InputSystemCursorShape.Arrow);
         AutomationProperties.SetAutomationId(this, option.Key);
         AutomationProperties.SetName(this, string.IsNullOrEmpty(option.Note) ? option.Label : $"{option.Label} · {option.Note}");
         RegisterPropertyChangedCallback(IsPressedProperty, (_, _) => Feedback());
+        if (menu) RegisterPropertyChangedCallback(IsPointerOverProperty, (_, _) => Feedback());
         Click += (_, _) => group.Choose(this);
         KeyDown += (_, e) =>
         {
@@ -200,18 +223,29 @@ public sealed partial class SelectionButton : ToggleButton
     // An activation cannot deselect the only selected option, even transiently.
     protected override void OnToggle() { }
 
-    private void Feedback() => BorderBrush = IsPressed ? Paint.Brush(IsChecked == true && indicator == null ? "onBrand" : "brand") : Paint.Clear;
+    private void Feedback()
+    {
+        var segment = group.Mode == SelectionStyle.Segment && IsChecked == true;
+        BorderBrush = IsPressed ? Paint.Brush("brand") : segment ? Paint.Brush("line") : Paint.Clear;
+        Background = segment ? Paint.Brush("surfaceRaised")
+            : group.Mode == SelectionStyle.Menu && IsChecked == true ? Paint.Brush("brandContainer")
+            : group.Mode == SelectionStyle.Menu && IsEnabled && IsPointerOver ? Paint.Brush("surfaceSunken") : Paint.Clear;
+    }
 
     internal void Select(bool selected, bool entry)
     {
         IsTabStop = entry;
         var changed = IsChecked != selected;
         IsChecked = selected;
-        bool filled = selected && indicator is null;
-        Background = filled ? Paint.Brush("brand") : Paint.Clear;
-        text.Foreground = Paint.Brush(filled ? "onBrand" : selected ? "brand" : "muted");
-        if (note != null) note.Foreground = Paint.Brush(filled ? "onBrand" : "muted");
-        if (reason != null) reason.Foreground = Paint.Brush(filled ? "onBrand" : "muted");
+        text.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+        text.Foreground = Paint.Brush(selected ? group.Mode switch
+        {
+            SelectionStyle.Segment => "ink",
+            SelectionStyle.Menu => "onBrandContainer",
+            _ => "brand"
+        } : group.Mode == SelectionStyle.Menu && IsEnabled ? "ink" : "muted");
+        if (note != null) note.Foreground = Paint.Brush("muted");
+        if (reason != null) reason.Foreground = Paint.Brush("muted");
         if (indicator != null) indicator.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
         Feedback();
         if (changed && FrameworkElementAutomationPeer.FromElement(this) is Peer peer)

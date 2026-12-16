@@ -6,6 +6,13 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -83,27 +90,80 @@ data class ChoiceOption<T>(
     }
 }
 
+/** Navigation stays a tab strip at every width. Filters change the result set, never the page. */
 @Composable fun TextTabs(
-    items: List<Pair<String, String>>, selected: String, gap: Dp = 22.dp,
-    separateBefore: String? = null, onSelect: (String) -> Unit,
+    items: List<Pair<String, String>>, selected: String, gap: Dp = 22.dp, separateBefore: String? = null,
+    label: String = "", enabled: Boolean = true, onSelect: (String) -> Unit,
+) = TextStrip(items, selected, label, enabled, gap, separateBefore, tabs = true, onSelect)
+
+@Composable fun <T> TextFilter(
+    label: String, items: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier,
+    enabled: Boolean = true, onSelect: (T) -> Unit,
 ) {
-    val targets = focusTargets(items.map { it.first })
-    Row(Modifier.fillMaxWidth().bottomHairline(Ink.line).horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(gap)) {
-        items.forEach { (id, label) -> key(id) {
-            if (id == separateBefore) Box(Modifier.width(1.dp).height(16.dp).background(Ink.line).align(Alignment.CenterVertically))
-            val selectedTab = selected == id
+    if (items.isEmpty()) return
+    val expanded = rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(modifier) {
+        // Preserve the strip on phones. A tiny toolbar slot cannot expose even two touch targets.
+        if (maxWidth < (Linen.Size.target * 2 + Linen.Space.s).dp || expanded.value) {
+            Picker(label, selected, items.map { ChoiceOption(it.first, it.second) }, Modifier, enabled,
+                null, null, expanded, onSelect, textOnly = true)
+        } else TextStrip(items, selected, label, enabled, Linen.Space.m.dp, null, tabs = false, onSelect)
+    }
+}
+
+@Composable private fun <T> TextStrip(
+    items: List<Pair<T, String>>, selected: T, label: String, enabled: Boolean, gap: Dp,
+    separateBefore: T?, tabs: Boolean, onSelect: (T) -> Unit,
+) {
+    val targets = focusTargets(if (enabled) items.map { it.first } else emptyList())
+    val scroll = rememberScrollState()
+    val strip = if (tabs) Modifier.fillMaxWidth().bottomHairline(Ink.line) else Modifier
+    Row(strip.horizontalScroll(scroll).selectableGroup().semantics {
+        if (label.isNotBlank()) contentDescription = label
+    }, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        items.forEach { (id, text) -> key(id) {
+            if (separateBefore != null && id == separateBefore) Box(Modifier.width(1.dp).height(16.dp).background(Ink.line).align(Alignment.CenterVertically))
+            val chosen = selected == id
             val ink = Ink.brand
-            Box(Modifier.heightIn(min = Linen.Size.target.dp).widthIn(min = 32.dp)
-                .navigation(targets, id, selected, onSelect).focusFrame()
-                .selectable(selectedTab, role = Role.Tab) { if (!selectedTab) onSelect(id) }
+            val request = remember { BringIntoViewRequester() }
+            if (chosen) LaunchedEffect(scroll.maxValue, scroll.viewportSize, items) {
+                if (scroll.viewportSize > 0 && scroll.maxValue > 0) request.bringIntoView()
+            }
+            Box(Modifier.sizeIn(minWidth = Linen.Size.target.dp, minHeight = Linen.Size.target.dp)
+                .bringIntoViewRequester(request).navigation(targets, id, selected, onSelect).focusFrame()
+                .selectable(chosen, enabled = enabled, role = if (tabs) Role.Tab else Role.RadioButton) { if (!chosen) onSelect(id) }
                 .drawBehind {
-                    if (selectedTab) drawRect(ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
+                    if (tabs && chosen) drawRect(ink, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
                 }, contentAlignment = Alignment.Center) {
-                Plain(label, 14.sp, if (selectedTab) ink else Ink.muted,
-                    if (selectedTab) FontWeight.SemiBold else FontWeight.Normal)
+                Plain(text, if (tabs) 14.sp else 13.sp, if (!enabled) Ink.faint else if (chosen) ink else Ink.muted,
+                    if (chosen) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         } }
+    }
+}
+
+/** Each value is independent. A check mark distinguishes the selected state even without colour. */
+@Composable fun <T> MultiChoice(
+    items: List<Pair<T, String>>, on: (T) -> Boolean, modifier: Modifier = Modifier,
+    enabled: Boolean = true, onTap: (T) -> Unit,
+) {
+    val shape = RoundedCornerShape(Linen.Radius.control.dp)
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Linen.Space.s.dp),
+        verticalArrangement = Arrangement.spacedBy(Linen.Space.xs.dp)) {
+        for ((id, text) in items) key(id) {
+            val checked = on(id)
+            val color = if (!enabled) Ink.faint else if (checked) MaterialTheme.colorScheme.onPrimaryContainer else Ink.muted
+            Row(Modifier.sizeIn(minWidth = Linen.Size.target.dp, minHeight = Linen.Size.target.dp)
+                .clip(shape).background(if (checked) MaterialTheme.colorScheme.primaryContainer else Ink.sunken)
+                .focusFrame().toggleable(checked, enabled, Role.Checkbox) { onTap(id) }
+                .padding(horizontal = Linen.Space.s.dp, vertical = Linen.Space.xs.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Linen.Space.xs.dp)) {
+                Box(Modifier.size(14.dp).border(1.dp, color, RoundedCornerShape(4.dp))) {
+                    if (checked) Icon(Icons.Outlined.Check, null, tint = color)
+                }
+                Plain(text, 13.sp, color, FontWeight.Medium)
+            }
+        }
     }
 }
 
@@ -168,25 +228,27 @@ data class ChoiceOption<T>(
     modifier: Modifier, pad: Dp, multiline: Boolean = false, onClick: () -> Unit,
 ) {
     val active = enabled && option.disabledReason == null
-    val ink = if (chosen) Ink.onBrand else if (active) Ink.text else Ink.faint
-    val caption = if (chosen) Ink.onBrand else Ink.muted
+    val ink = if (!active) Ink.faint else if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else Ink.text
+    val caption = if (chosen) ink else Ink.muted
     val radius = (Linen.Radius.control - 2).dp
     val shape = RoundedCornerShape(radius)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    // Indicate presses at the edge only. A ripple over a brand fill can wash out the text.
-    val base = modifier.clip(shape).background(if (chosen) Ink.brand else Color.Transparent)
-        .focusFrame(if (chosen) Ink.onBrand else Ink.brand, radius)
+    val base = modifier.clip(shape).background(if (chosen) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+        .focusFrame(radius = radius)
         .then(if (pressed) Modifier.border(1.dp, ink, shape) else Modifier)
         .selectable(chosen, interactionSource = interaction, indication = null,
             enabled = active, role = Role.RadioButton, onClick = onClick)
         .sizeIn(minWidth = Linen.Size.target.dp, minHeight = Linen.Size.target.dp)
         .padding(horizontal = pad, vertical = 6.dp)
     if (multiline) {
-        Column(base, verticalArrangement = Arrangement.Center) {
-            Plain(option.label, 14.sp, ink, FontWeight.Medium)
-            option.detail?.let { Plain(it, 12.sp, caption) }
-            option.disabledReason?.let { Plain(it, 12.sp, caption) }
+        Row(base, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Linen.Space.s.dp)) {
+            Column(Modifier.weight(1f)) {
+                Plain(option.label, 14.sp, ink, if (chosen) FontWeight.SemiBold else FontWeight.Medium)
+                option.detail?.let { Plain(it, 12.sp, caption) }
+                option.disabledReason?.let { Plain(it, 12.sp, caption) }
+            }
+            if (chosen) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = ink)
         }
     } else {
         Column(base, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
