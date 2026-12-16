@@ -1,6 +1,6 @@
 {
   "name": "@hicancan/linen-ui",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A shared visual language for React, Jetpack Compose and WinUI.",
   "license": "AGPL-3.0-or-later",
   "repository": "github:hicancan/linen-ui",

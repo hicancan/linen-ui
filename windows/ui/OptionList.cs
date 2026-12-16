@@ -15,7 +15,7 @@ public sealed partial class OptionList : StackPanel
 {
     private readonly OptionResults results = new() { MaxHeight = 360, SelectionMode = ListViewSelectionMode.Single };
     private readonly TextBlock empty;
-    private readonly IReadOnlyList<Option> all;
+    private readonly Option[] all;
     private readonly Action<string> changed;
     private Option? selected;
     private bool updating;
@@ -24,8 +24,10 @@ public sealed partial class OptionList : StackPanel
     public OptionList(string label, IReadOnlyList<Option> options, string? chosen, Action<string> pick,
         string filterLabel, string emptyMessage)
     {
-        Option.Validate(options);
-        all = options;
+        // WinUI cannot bind every IReadOnlyList implementation. Keep the option instances
+        // in one array so filtering and clearing the query restore the same selected object.
+        all = options.ToArray();
+        Option.Validate(all);
         changed = pick;
         Spacing = Paint.Number("space", "s");
         Filter = Kit.Field("", filterLabel, filterLabel);
@@ -96,9 +98,9 @@ public sealed partial class OptionList : StackPanel
             item.Note?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true).ToArray();
         updating = true;
         results.ItemsSource = matches;
-        results.Visibility = matches.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        empty.Visibility = matches.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (matches.Count == 0) Kit.Announce(empty);
+        results.Visibility = matches.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        empty.Visibility = matches.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (matches.Length == 0) Kit.Announce(empty);
         Restore();
     }
 
