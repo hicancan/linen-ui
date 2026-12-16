@@ -84,7 +84,9 @@ public sealed partial class FittedLabel : Panel
         {
             var size = line.DesiredSize;
             var diameter = Math.Min(6, Math.Min(final.Width, final.Height));
-            var showDot = compact || size.Height > final.Height;
+            // In a centred slot the label and marker are alternatives. Leading labels
+            // may keep their status dot without moving a shared centre line.
+            var showDot = size.Height > final.Height || compact && (title.TextAlignment == TextAlignment.Left || size.Width > final.Width);
             var room = Math.Max(0, final.Width - (showDot ? diameter + Gap : 0));
             var w = size.Height > final.Height || (showDot && size.Width > room) ? 0 : Math.Min(size.Width, room);
             var used = w + (showDot ? diameter + (w > 0 ? Gap : 0) : 0);

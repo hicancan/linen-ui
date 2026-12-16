@@ -21,8 +21,7 @@ import androidx.compose.ui.unit.sp
 data class TrackSpan(val start: Dp, val end: Dp) {
     val length get() = end - start
 
-    fun label(target: Dp, extent: Dp, occupied: Iterable<TrackSpan>): TrackSpan {
-        if (length >= target) return this
+    private fun available(extent: Dp, occupied: Iterable<TrackSpan>, lines: Iterable<Dp> = emptyList()): TrackSpan {
         var low = 0.dp
         var high = extent
         for (other in occupied) {
@@ -33,9 +32,29 @@ data class TrackSpan(val start: Dp, val end: Dp) {
                 else -> return this // Stacked layers keep their own exposed fragment.
             }
         }
+        // Even an empty column shares the same half-gap to each grid line.
+        for (line in lines) {
+            if (line <= start) low = maxOf(low, (line + start) / 2)
+            if (line >= end) high = minOf(high, (line + end) / 2)
+        }
+        return TrackSpan(low, high)
+    }
+
+    /** On a single track the label may slide to fit a whole line. */
+    fun label(target: Dp, extent: Dp, occupied: Iterable<TrackSpan>): TrackSpan {
+        if (length >= target) return this
+        val (low, high) = available(extent, occupied)
         if (high - low <= target) return TrackSpan(low, high)
         val top = (start - (target - length) / 2).coerceIn(low, high - target)
         return TrackSpan(top, top + target)
+    }
+
+    /** Across parallel tracks the projected midpoint is fixed. Never expand through a grid line. */
+    fun anchoredLabel(target: Dp, extent: Dp, occupied: Iterable<TrackSpan>, lines: Iterable<Dp>): TrackSpan {
+        if (length >= target) return this
+        val (low, high) = available(extent, occupied, lines)
+        val room = minOf((target - length) / 2, start - low, high - end)
+        return TrackSpan(start - room, end + room)
     }
 }
 
@@ -49,17 +68,13 @@ data class TrackSpan(val start: Dp, val end: Dp) {
                 style = TextStyle(color = color, fontSize = size.sp, fontWeight = FontWeight.Medium, lineHeight = (size + 3).sp))
         }
     }) { children, box ->
-        val dot = children[0].measure(box.copy(minWidth = 0, minHeight = 0))
-        val gap = 2.dp.roundToPx()
-        val name = children.asSequence().drop(1).map { it.measure(Constraints()) }
-            .firstOrNull { dot.width + gap + it.width <= box.maxWidth && it.height <= box.maxHeight }
-        val needed = dot.width + (name?.let { gap + it.width } ?: 0)
-        val width = needed.coerceIn(box.minWidth, box.maxWidth)
-        val height = maxOf(name?.height ?: 0, dot.height).coerceIn(box.minHeight, box.maxHeight)
+        val mark = children.asSequence().drop(1).map { it.measure(Constraints()) }
+            .firstOrNull { it.width <= box.maxWidth && it.height <= box.maxHeight }
+            ?: children[0].measure(box.copy(minWidth = 0, minHeight = 0))
+        val width = mark.width.coerceIn(box.minWidth, box.maxWidth)
+        val height = mark.height.coerceIn(box.minHeight, box.maxHeight)
         layout(width, height) {
-            val x = (width - needed) / 2
-            dot.placeRelative(x, (height - dot.height) / 2)
-            name?.placeRelative(x + dot.width + gap, (height - name.height) / 2)
+            mark.placeRelative((width - mark.width) / 2, (height - mark.height) / 2)
         }
     }
 }
