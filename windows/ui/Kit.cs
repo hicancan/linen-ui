@@ -60,7 +60,7 @@ public static partial class Kit
         var block = new TextBlock
         {
             Text = text, FontSize = size, Foreground = Paint.Brush(colour), LineHeight = Paint.Number("type", Key(role), "line"),
-            LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
+            TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             FontWeight = bold || role is Role.Title or Role.Heading ? FontWeights.SemiBold : FontWeights.Normal,
         };
