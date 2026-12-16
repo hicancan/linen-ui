@@ -16,6 +16,6 @@
     <None Include="..\README.md" Pack="true" PackagePath="\" />
     <None Include="Linen.UI.props" Pack="true" PackagePath="build\" />
     <None Include="ui\*.cs;ui\*.xaml" Pack="true" PackagePath="build\ui\" />
-    <None Include="..\tokens\values.json" Pack="true" PackagePath="tokens\" />
+    <None Include="..\tokens\values.json;..\tokens\icons.json" Pack="true" PackagePath="tokens\" />
   </ItemGroup>
 </Project>

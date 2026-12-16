@@ -10,6 +10,37 @@
                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Foreground="{TemplateBinding Foreground}" />
     </Grid>
   </ControlTemplate>
+  <!-- The row owns the one selected surface, keeping focus and disabled text fully legible. -->
+  <Style x:Key="LinenOptionItem" TargetType="ListViewItem">
+    <Setter Property="UseSystemFocusVisuals" Value="True" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListViewItem">
+          <Grid x:Name="Host" Background="Transparent" Padding="4,2">
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal" />
+                <VisualState x:Name="PointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="Host.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Selected" />
+                <VisualState x:Name="Pressed" />
+                <VisualState x:Name="PointerOverSelected" />
+                <VisualState x:Name="PressedSelected" />
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="Stretch" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <DataTemplate x:Key="LinenOptionRow">
+    <linen:OptionView />
+  </DataTemplate>
   <Style TargetType="linen:Tap">
     <Setter Property="Template" Value="{StaticResource LinenButton}" />
   </Style>

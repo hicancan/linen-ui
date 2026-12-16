@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Confirm, Field, Heading, Notice, Row, Tabs } from '../index.js';
+import { Button, Choice, Confirm, Field, LineIcon, Page, PageHeader, Notice, Row, RowGroup, Picker, Sheet, Tabs } from '../index.js';
 import '../../dist/web/style.css';
 import './contacts.css';
 
@@ -13,13 +13,20 @@ const people = [
 function Contacts() {
   const [dark, setDark] = useState(matchMedia('(prefers-color-scheme: dark)').matches);
   const field = useRef<HTMLInputElement>(null);
+  const [group, setGroup] = useState<"everyone" | "team">("everyone");
   const [all, setAll] = useState(true);
   const [saved, setSaved] = useState<number[]>([1]);
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<number>();
-  const [status, setStatus] = useState('3 位联系人 · 1 位常用');
+  const [top, setTop] = useState('');
+  const [details, setDetails] = useState(true);
+  const [byName, setByName] = useState(false);
+  const [menu, setMenu] = useState<'display' | 'order'>();
+  const [status, setStatus] = useState('');
   const result = people.map((p, id) => ({ ...p, id })).filter(person =>
-    (all || saved.includes(person.id)) && (person.name + person.detail).includes(query.trim()));
+    (group === "everyone" || person.id < 2) && (all || saved.includes(person.id)) && (person.name + person.detail).includes(query.trim()));
+  if (byName) result.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  if (top) result.sort((a, b) => Number(b.id === +top) - Number(a.id === +top));
   const person = picked === undefined ? undefined : people[picked];
   const remove = picked !== undefined && saved.includes(picked);
   function change() {
@@ -29,29 +36,51 @@ function Contacts() {
     setPicked(undefined);
     if (remove && !all) requestAnimationFrame(() => field.current?.focus());
   }
-  return <>
-    <Heading title="通讯录" detail="编辑工作室" actions={<Button variant="chip" onClick={() => {
-      document.documentElement.dataset.theme = dark ? 'light' : 'dark';
-      setDark(!dark);
-    }}>{dark ? '浅色' : '深色'}</Button>} />
-    <Tabs label="联系人范围" items={[{key: 'all', label: '全部'}, {key: 'saved', label: '常用'}]}
-      selected={all ? 'all' : 'saved'} onSelect={k => setAll(k === 'all')} />
+  return <Page width="reading">
+    <PageHeader title="通讯录" detail="编辑工作室"
+      scope={<Choice label="联系人分组" items={[{key: 'everyone', label: '所有人'}, {key: 'team', label: '协作组'}]}
+        selected={group} onSelect={setGroup} />}
+      actions={<Button variant="chip" onClick={() => {
+        document.documentElement.dataset.theme = dark ? 'light' : 'dark';
+        setDark(!dark);
+      }}><LineIcon name="SunMoon" />{dark ? '浅色' : '深色'}</Button>}
+      navigation={<Tabs label="联系人范围" items={[{key: 'all', label: '全部'}, {key: 'saved', label: '常用'}]}
+        selected={all ? 'all' : 'saved'} onSelect={k => setAll(k === 'all')} />}
+      toolbar={<Button variant="text" aria-haspopup="dialog" onClick={() => setMenu('display')}>显示选项</Button>} />
     <Field ref={field} type="search" label="查找联系人" placeholder="姓名或分工" value={query}
       onChange={event => setQuery(event.target.value)} />
     <div>
-      {result.map(p => <Row key={p.id} title={p.name} detail={p.detail}
+      {result.map(p => <Row key={p.id} title={p.name} detail={details && p.detail}
         leading={<span aria-hidden="true" className="initial">{p.name[0]}</span>}
         trailing={<span className="favorite">{saved.includes(p.id) ? '移出常用' : '加入常用'}</span>}
         onClick={() => setPicked(p.id)} />)}
       {result.length === 0 && <Notice action={query && <Button variant="text" onClick={() => setQuery('')}>清空搜索</Button>}>
         {query ? '没有匹配的联系人' : '还没有常用联系人'}</Notice>}
     </div>
-    <Notice>{status}</Notice>
+    <Notice>{status || `${result.length} 位联系人 · ${result.filter(p => saved.includes(p.id)).length} 位常用`}</Notice>
+    {menu && <Sheet title={menu === 'display' ? '显示选项' : '排序方式'} menu={menu} closeLabel="关闭" backLabel="返回"
+      onClose={() => setMenu(undefined)} onBack={menu === 'order' ? () => setMenu('display') : undefined}>
+      {menu === 'display'
+        ? <RowGroup>
+          <Row action="order" title="排序方式" value={byName ? '姓名' : '默认'} leading={<LineIcon name="ArrowUp" />}
+            onClick={() => setMenu('order')} />
+          <Row title="显示备注" detail="在姓名下方显示联系人备注" checked={details} leading={<LineIcon name="Info" />}
+            onClick={() => setDetails(!details)} />
+          <Picker label="置顶联系人" searchLabel="搜索姓名" closeLabel="关闭" empty="没有匹配的联系人"
+            selected={top} onSelect={setTop} options={[
+              {key: '', label: '不置顶'},
+              ...people.map((p, i) => ({ key: String(i), label: p.name, detail: p.detail,
+                disabledReason: group === 'team' && i > 1 ? '不在协作组' : undefined })),
+            ]} />
+        </RowGroup>
+        : <Choice label="排序方式" items={[{key: 'default', label: '默认'}, {key: 'name', label: '姓名'}]}
+          selected={byName ? 'name' : 'default'} onSelect={value => setByName(value === 'name')} />}
+    </Sheet>}
     {person && <Confirm title={remove ? '移出常用联系人？' : '加入常用联系人？'} accept={remove ? '移出' : '加入'} cancel="取消"
       onAccept={change} onCancel={() => setPicked(undefined)}>
       {person.name} · {person.detail}
     </Confirm>}
-  </>;
+  </Page>;
 }
 
 createRoot(document.getElementById('contacts')!).render(<Contacts />);

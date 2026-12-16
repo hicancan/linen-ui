@@ -7,22 +7,8 @@ namespace Linen.UI;
 
 public static partial class Kit
 {
-    public static FrameworkElement Heading(string title, string? detail = null, FrameworkElement? action = null)
-    {
-        var grid = new Grid { ColumnSpacing = Paint.Number("space", "m") };
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var heading = Text(title, Role.Title, wrap: true);
-        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
-        grid.Children.Add(string.IsNullOrEmpty(detail) ? heading : Column(2, heading, Text(detail, Role.Label, "muted", wrap: true)));
-        if (action is not null)
-        {
-            action.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(action, 1);
-            grid.Children.Add(action);
-        }
-        return grid;
-    }
+    public static PageHeader Heading(string title, string? detail = null, FrameworkElement? action = null) =>
+        new(title, detail, actions: action);
 
     public static TextBlock Notice(string message, string color = "muted")
     {

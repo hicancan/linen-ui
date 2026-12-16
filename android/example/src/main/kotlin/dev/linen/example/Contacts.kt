@@ -49,21 +49,33 @@ class Contacts : ComponentActivity() {
 
 private val people = listOf("林溪" to "插画与绘本", "陈舟" to "摄影", "程遥" to "编辑")
 
-@Composable private fun Directory(dark: Boolean, toggle: () -> Unit) {
+@Composable internal fun Directory(dark: Boolean, toggle: () -> Unit) {
+    var group by rememberSaveable { mutableStateOf("everyone") }
     var scope by rememberSaveable { mutableStateOf("all") }
     var query by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var saved by rememberSaveable { mutableStateOf(listOf("陈舟")) }
-    var status by rememberSaveable { mutableStateOf("3 位联系人 · 1 位常用") }
-    val result = people.filter { (name, detail) ->
+    var status by rememberSaveable { mutableStateOf<String?>(null) }
+    val members = if (group == "team") people.filter { it.first == "林溪" || it.first == "陈舟" } else people
+    val result = members.filter { (name, detail) ->
         (scope == "all" || name in saved) && (name + detail).contains(query.trim())
     }
     Column(
         Modifier.widthIn(max = Linen.Layout.reading.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(Linen.Space.xl.dp),
     ) {
-        Heading("通讯录", "编辑工作室") { Chip(if (dark) "浅色" else "深色", toggle) }
-        TextTabs(listOf("all" to "全部", "saved" to "常用"), scope) { scope = it }
+        PageHeader("通讯录", detail = "编辑工作室",
+            scope = {
+                Choice("联系人分组", listOf(ChoiceOption("everyone", "所有人"), ChoiceOption("team", "协作组")), group) {
+                    group = it
+                    status = null
+                }
+            },
+            actions = { Chip(if (dark) "浅色" else "深色", toggle, leading = { LineIcon("SunMoon") }) },
+            navigation = {
+                TextTabs(listOf("all" to "全部", "saved" to "常用"), scope) { scope = it }
+            },
+        )
         Field(query, "查找联系人", { query = it }, hint = "姓名或分工")
         Column {
             result.forEach { (name, detail) ->
@@ -76,11 +88,11 @@ private val people = listOf("林溪" to "插画与绘本", "陈舟" to "摄影",
                     Plain(if (name in saved) "移出常用" else "加入常用", 13.sp, Ink.brand)
                 }) { picked = name }
             }
-            if (result.isEmpty()) Notice(if (query.isBlank()) "还没有常用联系人" else "没有匹配的联系人") {
+            if (result.isEmpty()) EmptyState(if (query.isBlank()) "还没有常用联系人" else "没有匹配的联系人") {
                 if (query.isNotEmpty()) TextAction("清空搜索", { query = "" })
             }
         }
-        Notice(status)
+        Notice(status ?: "${members.size} 位联系人 · ${members.count { it.first in saved }} 位常用")
     }
     picked?.let { name ->
         val action = if (name in saved) "移出" else "加入"

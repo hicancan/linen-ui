@@ -3,5 +3,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)ui\*.cs" Link="Linen\%(Filename)%(Extension)" />
     <Page Include="$(MSBuildThisFileDirectory)ui\Controls.xaml" Link="Linen\Controls.xaml" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\tokens\values.json" LogicalName="Linen.values.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\tokens\icons.json" LogicalName="Linen.icons.json" />
   </ItemGroup>
 </Project>

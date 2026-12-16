@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as el } from 'react';
 import { renderToStaticMarkup as render } from 'react-dom/server';
-import { Tabs, Choice, Button, Field, Switch, Confirm, Notice } from '../dist/web/index.js';
+import { Row, Picker, StatusView, PageHeader, Tabs, Choice, LineIcon, Button, Field, SelectField, TextareaField, Switch, Confirm, Notice, SegmentedProgress } from '../dist/web/index.js';
 import { theme, variables } from '../tokens/theme.mjs';
 
 function brightness(hex) {
@@ -45,4 +45,62 @@ test('button, field, switch and dialog expose their operations and errors', () =
   assert.match(render(el(Notice,{tone:'error'},'Offline')),/role="alert"/);
   assert.match(render(el(Switch,{checked:true,label:'Only favorites'})),/aria-checked="true"/);
   assert.match(render(el(Confirm,{title:'Save?',accept:'Save',cancel:'Cancel'})),/<dialog .*aria-labelledby=/);
+});
+
+test('header slots are optional and option notes do not change selection or keyboard navigation', () => {
+  const title = render(el(PageHeader, { title: 'Inbox' }));
+  assert.equal(title.match(/<h1>/g).length, 1);
+  assert.doesNotMatch(title, /linen-(?:scope|actions|header-navigation|utilities|subtitle)/);
+  const scope = el(Choice, { label:'Team', items:[
+    {key:'a', label:'First', note:'Home'}, {key:'b', label:'Second', disabledReason:'Read only'}
+  ], selected:'a', onSelect() {} });
+  const complete = render(el(PageHeader, { title: 'Inbox', scope, toolbar: 'Previous', actions: 'New' }));
+  assert.match(complete, /aria-checked="true"[^>]*>First<small>Home/);
+  assert.match(complete, /disabled=""[^>]*>Second<small>Read only/);
+  assert.equal(complete.match(/tabindex="0"/gi).length,1);
+  assert.equal(complete.match(/Previous/g).length,1);
+});
+
+test('input errors keep hints, external instructions and form fields', () => {
+  for(const component of [Field, TextareaField, SelectField]){
+    const html = render(el(component,{ id:'name', label:'Name', hint:'As shown', error:'Try again',
+      'aria-describedby':'external', required:true }));
+    assert.match(html,/aria-describedby="external name-hint name-detail"/);
+    assert.match(html,/aria-invalid="true"/);
+    assert.match(html,/id="name-hint"/);
+    assert.match(html,/id="name-detail" role="alert"/);
+    assert.match(html,/for="name"/);
+    assert.match(html,/required=""/);
+  }
+});
+
+test('line icons stay decorative and progress reports numeric and text alternatives', () => {
+  assert.match(render(el(LineIcon, {name:'SunMoon'})), /aria-hidden="true"/);
+  assert.throws(() => render(el(LineIcon, {name:'Missing'})), /Unknown line icon/);
+  const meter = render(el(SegmentedProgress, {label:'Books',value:2,max:3,description:'Two read',
+    parts:[{className:'read', amount:2},{className:'extra', amount:0},{className:'todo', amount:1}]}));
+  assert.match(meter,/aria-valuenow="2"/);
+  assert.match(meter,/aria-valuetext="Two read"/);
+  assert.doesNotMatch(meter,/extra/);
+});
+
+test('one actionable row, including when a switch or a link is supplied', () => {
+  const row = render(el(Row, {title:'Email', checked:true, action:'mail', onClick(){},
+    detail:'School and work', value:'Enabled', leading:el(LineIcon,{name:'Info'})}));
+  assert.equal(row.match(/<button\b/g)?.length, 1);
+  assert.match(row,/role="switch" aria-checked="true"/);
+  assert.match(row,/data-action="mail"/);
+  assert.match(row,/data-on="true" aria-hidden="true"/);
+  assert.doesNotMatch(row,/tabindex=/i);
+  assert.match(render(el(Row,{title:'Account', href:'/account'})),/^<a .*href="\/account"/);
+  assert.match(render(el(StatusView, {title:'Unavailable', state:'error'})), /role="alert"/);
+});
+
+test('a disabled long choice preserves the visible value without submitting or rendering a dialog', () => {
+  const html = render(el(Picker, { label:'City', searchLabel:'Find', empty:'No results', closeLabel:'Close', name:'id',
+    selected:'p', options:[{key:'p', label:'Prague'}], disabled:true, onSelect(){} }));
+  assert.match(html,/aria-haspopup="dialog" aria-expanded="false"/);
+  assert.match(html,/Prague/);
+  assert.match(html,/<input .*disabled=""/);
+  assert.doesNotMatch(html,/<dialog/);
 });

@@ -1,4 +1,5 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import icons from './icons.json' with { type: 'json' };
 import values from './values.json' with { type: 'json' };
 import { variables } from './theme.mjs';
 
@@ -23,3 +24,7 @@ const styles = await readFile(new URL('../web/controls.css', import.meta.url), '
 await writeFile(new URL('Linen.kt', android),
   `package dev.linen.ui\n\nobject Linen {\n${kotlin(values)}\n}\n`);
 await writeFile(new URL('style.css', web), `@layer linen {\n${variables()}\n${styles}\n}\n`);
+await writeFile(new URL('style.css.d.ts', web), 'export {};\n');
+const glyphs = Object.entries(icons).map(([name, path]) => '        "' + name + '" to "' + path + '",');
+await writeFile(new URL('LinenIcons.kt', android),
+  'package dev.linen.ui\n\nobject LinenIcons {\n    val paths = mapOf(\n' + glyphs.join('\n') + '\n    )\n}\n');

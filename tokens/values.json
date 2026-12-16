@@ -100,6 +100,7 @@
   "layout": {
     "compact": 600,
     "wide": 960,
-    "reading": 720
+    "reading": 720,
+    "content": 1040
   }
 }

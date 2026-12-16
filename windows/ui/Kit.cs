@@ -4,14 +4,10 @@ using Microsoft.UI.Xaml.Documents;
 using TextDecorations = Windows.UI.Text.TextDecorations;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
-
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Windows.System;
 
 namespace Linen.UI;
 
@@ -33,13 +29,18 @@ public partial class Tap : Button
         PointerEntered += (_, _) => { over = true; Shade(); };
         PointerExited += (_, _) => { over = false; Shade(); };
         PointerCanceled += (_, _) => { over = false; Shade(); };
-        // Pressed, it dims a little: the button's own pressed state, watched rather than its pointer events.
+        // Preserve label contrast on solid brand actions. Show pressure on the inner edge.
         RegisterPropertyChangedCallback(IsPressedProperty, (_, _) => Feedback());
         IsEnabledChanged += (_, _) => Feedback();
     }
     /** The ground at rest and under the pointer, changed when the thing it shows changes (chosen, open). */
     public void Ground(Brush rest, Brush? hover = null) { this.rest = rest; this.hover = hover; Shade(); }
-    private void Feedback() => Opacity = !IsEnabled ? .52 : IsPressed ? .82 : 1;
+    private void Feedback()
+    {
+        bool solid = ReferenceEquals(rest, Paint.Brush("brand"));
+        if (solid && BorderThickness.Left > 0) BorderBrush = IsPressed ? Paint.Brush("onBrand") : rest;
+        Opacity = !IsEnabled ? .52 : IsPressed && !solid ? .82 : 1;
+    }
     private void Shade() => Background = over && hover is not null ? hover : rest;
 }
 
@@ -68,6 +69,16 @@ public static partial class Kit
         return block;
     }
 
+    private static readonly Lazy<System.Text.Json.JsonElement> LineIcons = new(() => Paint.Resource("icons"));
+
+    /// <summary>Decorative icon from the shared 24-unit stroke set. Name the containing action.</summary>
+    public static FrameworkElement LineIcon(string name, double size = 18, string colour = "muted")
+    {
+        if (!LineIcons.Value.TryGetProperty(name, out var path) || string.IsNullOrWhiteSpace(path.GetString()))
+            throw new ArgumentException($"Unknown Linen icon '{name}'.", nameof(name));
+        return Icon(path.GetString()!, size, colour, box: 24, stroke: 1.7);
+    }
+
     /** Stroked vector in a square of box units. */
     public static FrameworkElement Icon(string data, double size = 16, string colour = "ink", double box = 16, double stroke = 1.6, Brush? brush = null)
     {
@@ -78,18 +89,20 @@ public static partial class Kit
         };
         var canvas = new Canvas { Width = box, Height = box };
         canvas.Children.Add(path);
-        return new Viewbox { Width = size, Height = size, Child = canvas, IsHitTestVisible = false };
+        var icon = new Viewbox { Width = size, Height = size, Child = canvas, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        return icon;
     }
 
-    /** The plain button of a page's header (.ib): 32 high, a hairline, the paper; an icon, words, or both. */
+    /** A page action with a hairline, an icon, words, or both. */
     public static Tap Button(string label, Action act, string? icon = null, double iconBox = 16, bool iconOnly = false)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var row = new WrapRow { Gap = 4, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         if (icon is not null) row.Children.Add(Icon(icon, 14, box: iconBox));
-        if (!iconOnly) row.Children.Add(Text(label, Role.Label));
+        if (!iconOnly) row.Children.Add(Text(label, Role.Label, wrap: true));
         var tap = new Tap(Paint.Brush("paper"), Paint.Brush("surfaceSunken"))
         {
-            Content = row, Height = 32, MinWidth = 32, Padding = new Thickness(iconOnly ? 0 : 10, 0, iconOnly ? 0 : 10, 0),
+            Content = row, MinHeight = Paint.Number("size", "control"), MinWidth = Paint.Number("size", "control"), Padding = new Thickness(iconOnly ? 0 : 10, 0, iconOnly ? 0 : 10, 0),
             CornerRadius = Capsule(32), BorderBrush = Paint.Brush("line"), BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetName(tap, label);
@@ -100,11 +113,11 @@ public static partial class Kit
     /** The primary action of a page or sheet: the shared control height, brand when it is the one to press. */
     public static Tap Action(string label, Action act, bool go = false, string colour = "ink")
     {
-        var words = Text(label, Role.Label, go ? "onBrand" : colour, bold: true);
+        var words = Text(label, Role.Label, go ? "onBrand" : colour, bold: true, wrap: true);
         words.HorizontalAlignment = HorizontalAlignment.Center; words.VerticalAlignment = VerticalAlignment.Center; words.FontSize = 14;
         var tap = new Tap(go ? Paint.Brush("brand") : Paint.Brush("paper"), go ? Paint.Mix("brand.hover", dark => Paint.Blend(Paint.Of("brand", dark), Paint.Of("ink", dark), .92)) : Paint.Brush("surfaceSunken"))
         {
-            Content = words, Height = Paint.Number("size", "control"), Padding = new Thickness(16, 0, 16, 0), CornerRadius = go ? Capsule(Paint.Number("size", "control")) : new CornerRadius(Paint.Number("radius", "control")),
+            Content = words, MinHeight = Paint.Number("size", "control"), Padding = new Thickness(16, 0, 16, 0), CornerRadius = go ? Capsule(Paint.Number("size", "control")) : new CornerRadius(Paint.Number("radius", "control")),
             BorderBrush = go ? Paint.Brush("brand") : Paint.Brush("line"), BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetName(tap, label);
@@ -115,8 +128,9 @@ public static partial class Kit
     /** A secondary text action, with an optional small icon and a normal keyboard/pointer target. */
     public static Tap TextAction(string label, Action act, string? icon = null, string colour = "brand")
     {
-        var words = Text(label, Role.Label, colour); words.FontSize = 14;
-        var row = Line(5, icon is null ? [] : [Icon(icon, 14, colour)]);
+        var words = Text(label, Role.Label, colour, wrap: true); words.FontSize = 14;
+        var row = new WrapRow { Gap = Paint.Number("space", "xs") };
+        if (icon != null) row.Children.Add(Icon(icon, 14, colour));
         row.Children.Add(words); row.VerticalAlignment = VerticalAlignment.Center;
         var tap = new Tap(Paint.Clear, Paint.Brush("surfaceSunken")) { Content = row, MinHeight = Paint.Number("size", "control"), Padding = new Thickness(0, 4, 0, 4), CornerRadius = Capsule(Paint.Number("size", "control")), HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetName(tap, label); tap.Click += (_, _) => act(); return tap;
@@ -125,11 +139,11 @@ public static partial class Kit
     /** One choice among a few (.picks button): brand ground when chosen. */
     public static Tap Pick(string label, bool on, Action act, double height = 32)
     {
-        var words = Text(label, Role.Label, on ? "onBrand" : "ink");
+        var words = Text(label, Role.Label, on ? "onBrand" : "ink", wrap: true);
         words.HorizontalAlignment = HorizontalAlignment.Center; words.VerticalAlignment = VerticalAlignment.Center; words.FontSize = 13;
         var tap = new Tap(on ? Paint.Brush("brand") : Paint.Brush("paper"), on ? null : Paint.Brush("surfaceSunken"))
         {
-            Content = words, Height = height, Padding = new Thickness(12, 0, 12, 0), CornerRadius = Capsule(height),
+            Content = words, MinHeight = height, Padding = new Thickness(12, 0, 12, 0), CornerRadius = Capsule(height),
             BorderBrush = on ? Paint.Brush("brand") : Paint.Brush("line"), BorderThickness = new Thickness(1),
         };
         AutomationProperties.SetName(tap, label);
@@ -143,73 +157,6 @@ public static partial class Kit
         var wrap = new WrapRow { Gap = 8 };
         foreach (var pick in picks) wrap.Children.Add(pick);
         return wrap;
-    }
-
-    public static FrameworkElement Tabs(IReadOnlyList<(string Key, string Label)> tabs, string chosen, Action<string> pick, double gap = 22, string? separateBefore = null) =>
-        Options(tabs, chosen, pick, true, gap, separateBefore);
-
-    public static FrameworkElement Choice(IReadOnlyList<(string Key, string Label)> options, string chosen, Action<string> pick) =>
-        Options(options, chosen, pick, false, 2, null);
-
-    private static FrameworkElement Options(IReadOnlyList<(string Key, string Label)> items, string chosen,
-        Action<string> pick, bool tabs, double gap, string? separateBefore)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = gap };
-        var buttons = new List<SelectionButton>();
-        void Select(int index)
-        {
-            for (int i = 0; i < buttons.Count; i++) buttons[i].Select(i == index);
-            var key = items[index].Key;
-            if (key == chosen) return;
-            chosen = key;
-            pick(key);
-        }
-        for (int i = 0; i < items.Count; i++)
-        {
-            var (key, label) = items[i];
-            if (key == separateBefore)
-                row.Children.Add(new Border { Width = 1, Height = 16, Background = Paint.Brush("line"), VerticalAlignment = VerticalAlignment.Center });
-            var index = i;
-            var button = new SelectionButton(label, tabs);
-            button.Select(key == chosen);
-            button.Click += (_, _) => Select(index);
-            button.KeyDown += (_, e) =>
-            {
-                int next = e.Key switch
-                {
-                    VirtualKey.Left => (index + buttons.Count - 1) % buttons.Count,
-                    VirtualKey.Right => (index + 1) % buttons.Count,
-                    VirtualKey.Home => 0,
-                    VirtualKey.End => buttons.Count - 1,
-                    _ => -1
-                };
-                if (next < 0) return;
-                e.Handled = true;
-                // A non-selected toggle is outside the tab sequence until it becomes the target.
-                buttons[next].IsTabStop = true;
-                buttons[next].Focus(FocusState.Keyboard);
-                Select(next);
-            };
-            buttons.Add(button);
-            row.Children.Add(button);
-        }
-        if (buttons.Count > 0 && !buttons.Any(b => b.IsTabStop)) buttons[0].IsTabStop = true;
-        if (!tabs) return new Border { Child = row, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(2),
-            CornerRadius = new CornerRadius(Paint.Number("radius", "control")), Background = Paint.Brush("surfaceSunken") };
-        var group = new Grid { BorderBrush = Paint.Brush("line"), BorderThickness = new Thickness(0, 0, 0, 1) };
-        group.Children.Add(row);
-        return group;
-    }
-
-    /** The switch (.toggle): 36 by 22, the line when off, the brand when on. */
-    public static Tap Switch(bool on, Action<bool> turn, string label)
-    {
-        var knob = new Ellipse { Width = 18, Height = 18, Fill = new SolidColorBrush(Microsoft.UI.Colors.White), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(on ? 16 : 2, 0, 0, 0) };
-        var track = new Border { Width = 36, Height = 22, CornerRadius = new CornerRadius(11), Background = on ? Paint.Brush("brand") : Paint.Brush("line"), Child = knob };
-        var tap = new Tap { Content = track, CornerRadius = new CornerRadius(11) };
-        AutomationProperties.SetName(tap, label);
-        tap.Click += (_, _) => turn(!on);
-        return tap;
     }
 
     public static Rectangle Hairline() => new() { Height = 1, Fill = Paint.Brush("line"), HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -272,35 +219,5 @@ public static partial class Kit
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = spacing };
         foreach (var child in children) row.Children.Add(child);
         return row;
-    }
-}
-
-/** Children in a row that wraps onto the next line when full: chips, picks. */
-public partial class WrapRow : Panel
-{
-    public double Gap { get; set; } = 8;
-    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size available)
-    {
-        double x = 0, y = 0, line = 0, widest = 0;
-        foreach (var child in Children)
-        {
-            child.Measure(new Windows.Foundation.Size(available.Width, double.PositiveInfinity));
-            var size = child.DesiredSize;
-            if (x > 0 && x + size.Width > available.Width) { y += line + Gap; x = 0; line = 0; }
-            x += size.Width + Gap; line = Math.Max(line, size.Height); widest = Math.Max(widest, x - Gap);
-        }
-        return new(double.IsInfinity(available.Width) ? widest : Math.Min(widest, available.Width), y + line);
-    }
-    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size final)
-    {
-        double x = 0, y = 0, line = 0;
-        foreach (var child in Children)
-        {
-            var size = child.DesiredSize;
-            if (x > 0 && x + size.Width > final.Width) { y += line + Gap; x = 0; line = 0; }
-            child.Arrange(new Windows.Foundation.Rect(x, y, size.Width, size.Height));
-            x += size.Width + Gap; line = Math.Max(line, size.Height);
-        }
-        return final;
     }
 }

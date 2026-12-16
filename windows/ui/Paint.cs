@@ -6,12 +6,12 @@ namespace Linen.UI;
 
 public static class Paint
 {
-    private static readonly JsonElement Root = Defaults();
+    private static readonly JsonElement Root = Resource("values");
     private static JsonElement overlay;
-    private static JsonElement Defaults()
+    internal static JsonElement Resource(string name)
     {
-        using var source = typeof(Paint).Assembly.GetManifestResourceStream("Linen.values.json")
-            ?? throw new InvalidOperationException("The Linen theme resource is missing.");
+        using var source = typeof(Paint).Assembly.GetManifestResourceStream($"Linen.{name}.json")
+            ?? throw new InvalidOperationException($"Missing Linen.{name}.json resource.");
         using var document = JsonDocument.Parse(source);
         return document.RootElement.Clone();
     }

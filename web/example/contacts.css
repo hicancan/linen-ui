@@ -4,13 +4,8 @@ body {
   background: var(--paper);
   color: var(--ink);
 }
-main {
-  display: grid;
-  gap: var(--space-xl);
-  max-width: var(--layout-reading);
-  padding: clamp(20px, 6vw, 60px) 20px;
-  margin: auto;
-}
+main { padding: clamp(20px, 6vw, 60px) 20px; }
+.linen-page { display: grid; gap: var(--space-xl); }
 .initial {
   display: grid;
   place-items: center;

@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.sp
 ) {
     Row(
         modifier.fillMaxWidth().heightIn(min = Linen.Size.target.dp)
-            .clickable(role = Role.Button) { onChange(!expanded) }
+            .focusFrame().clickable(role = Role.Button) { onChange(!expanded) }
             .semantics {
                 if (expanded) collapse { onChange(false); true } else expand { onChange(true); true }
             }.padding(vertical = 8.dp),

@@ -1,4 +1,6 @@
-import { useLayoutEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { useSurface } from './Surface.js';
 import { Button } from './Controls.js';
 
 export function Panel({ title, closeLabel, children, onClose, footer, busy }: {
@@ -6,14 +8,9 @@ export function Panel({ title, closeLabel, children, onClose, footer, busy }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  useLayoutEffect(() => {
-    const node = dialog.current!;
-    node.showModal();
-    // Close before React removes the dialog so the browser can restore its opener.
-    return () => node.close();
-  }, []);
+  useSurface(dialog, () => { if (!busy) onClose(); });
   return <dialog ref={dialog} className="linen-panel" aria-labelledby={heading} aria-busy={busy || undefined}
-    onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}>
+    onCancel={e => { e.stopPropagation(); e.preventDefault(); if (!busy) onClose(); }}>
     <header><h2 id={heading}>{title}</h2>
       {closeLabel && <Button variant="text" disabled={busy} onClick={onClose}>{closeLabel}</Button>}
     </header>
@@ -30,4 +27,28 @@ export function Confirm({ title, children, accept, cancel, busy, destructive, on
     <Button disabled={busy} onClick={onCancel}>{cancel}</Button>
     <Button busy={busy} variant={destructive ? 'danger' : 'primary'} onClick={onAccept}>{accept}</Button>
   </>}>{children}</Panel>;
+}
+
+interface Confirmation {
+  title: string;
+  detail?: ReactNode;
+  accept: string;
+  cancel: string;
+  destructive?: boolean;
+}
+
+/** For event handlers that must await a decision. Closing, Back and Escape all cancel. */
+export function requestConfirmation({ detail, ...props }: Confirmation): Promise<boolean> {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  return new Promise(resolve => {
+    const finish = (answer: boolean) => {
+      root.unmount();
+      host.remove();
+      resolve(answer);
+    };
+    root.render(<Confirm {...props} onAccept={() => finish(true)} onCancel={() => finish(false)}>
+      {detail && <div className="linen-confirm-detail">{detail}</div>}
+    </Confirm>);
+  });
 }

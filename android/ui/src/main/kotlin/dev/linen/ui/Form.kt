@@ -1,51 +1,64 @@
 package dev.linen.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable fun Heading(
     title: String, detail: String? = null, modifier: Modifier = Modifier,
     actions: (@Composable RowScope.() -> Unit)? = null,
-) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Linen.Space.m.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, Modifier.semantics { heading() }, color = Ink.text, style = MaterialTheme.typography.titleLarge)
-            if (!detail.isNullOrEmpty()) Text(detail, color = Ink.muted, style = MaterialTheme.typography.labelMedium)
-        }
-        actions?.invoke(this)
-    }
-}
+) = PageHeader(title, modifier, detail, actions = actions?.let { row -> { Row(content = row) } })
 
+data class PasswordLabels(val show: String, val hide: String)
+
+/** Values and validation belong to the form. Only the reveal button has local state. */
 @Composable fun Field(
     value: String, label: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
     hint: String? = null, problem: String? = null, enabled: Boolean = true,
+    help: String? = null, password: Boolean = false, reveal: PasswordLabels? = null,
+    minLines: Int = 1, maxLines: Int = minLines,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
+    val secret = password || reveal != null
+    var visible by remember(label, enabled, reveal) { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Linen.Space.xs.dp)) {
         Text(label, Modifier.clearAndSetSemantics {}, color = Ink.muted, style = MaterialTheme.typography.labelMedium)
-        OutlinedTextField(value = value, onValueChange = onChange, singleLine = true, enabled = enabled,
+        OutlinedTextField(
+            value = value, onValueChange = onChange, enabled = enabled,
+            singleLine = secret || maxLines == 1,
+            minLines = if (secret) 1 else minLines, maxLines = if (secret) 1 else maxLines,
+            keyboardOptions = if (secret) keyboardOptions.copy(keyboardType = KeyboardType.Password) else keyboardOptions,
+            keyboardActions = keyboardActions,
+            visualTransformation = if (secret && !visible) PasswordVisualTransformation() else VisualTransformation.None,
+            trailingIcon = if (reveal == null) null else { {
+                IconButton(onClick = { visible = !visible }, enabled = enabled) {
+                    if (visible) Icon(Icons.Outlined.VisibilityOff, reveal.hide)
+                    else Icon(Icons.Outlined.Visibility, reveal.show)
+                }
+            } },
             modifier = Modifier.fillMaxWidth().semantics {
                 contentDescription = label
                 if (problem != null) error(problem)
             }, shape = MaterialTheme.shapes.medium, isError = problem != null,
             placeholder = if (hint != null) { { Plain(hint, 15.sp, Ink.faint) } } else null,
-            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Ink.line, focusedBorderColor = Ink.brand))
+            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Ink.line, focusedBorderColor = Ink.brand),
+        )
         if (problem != null) Notice(problem, MaterialTheme.colorScheme.error)
-    }
-}
-
-@Composable fun Notice(text: String, color: Color = Ink.muted, action: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            color = color, style = MaterialTheme.typography.labelMedium)
-        action?.invoke()
+        else if (help != null) Text(help, color = Ink.muted, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -60,7 +73,7 @@ import androidx.compose.ui.unit.sp
         dismissButton = { TextAction(cancel, onCancel, enabled = !busy, muted = true) },
         confirmButton = {
             when {
-                busy -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                busy -> CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = accept }, strokeWidth = 2.dp)
                 destructive -> TextButton(onClick = onAccept) {
                     Plain(accept, 14.sp, MaterialTheme.colorScheme.error, FontWeight.Medium)
                 }
