@@ -11,21 +11,42 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private enum class Part { Leading, Title, Scope, Actions, Utilities, Navigation, Toolbar }
 
-/** Long controls scroll independently to preserve a usable body in split screen and at large font sizes. */
-@Composable fun PageControls(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        if (constraints.hasBoundedHeight) {
-            val body = minOf(maxHeight * .55f, 168.dp)
-            Column(Modifier.heightIn(max = maxHeight - body).verticalScroll(rememberScrollState()), content = content)
-        } else Column(content = content)
+/** Choose complete rows before reserving space for the page body. Only the active
+ * controls are placed. Callers keep values shared between the two arrangements. */
+@Composable fun PageControls(
+    modifier: Modifier = Modifier,
+    compact: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    SubcomposeLayout(modifier.fillMaxWidth()) { bounds ->
+        val room = bounds.copy(minHeight = 0)
+        val height = room.maxHeight
+        val limit = if (room.hasBoundedHeight) height - minOf((height * .55f).toInt(), 168.dp.roundToPx()) else height
+        val full = subcompose(false) {
+            val scroll = if (compact == null && room.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier
+            Column(scroll, content = content)
+        }.single().measure(room.copy(maxHeight = if (compact == null) limit else Constraints.Infinity))
+        val controls = if (compact == null || full.height <= limit) full else {
+            // Keep the compact controls whole even if that leaves less than the preferred
+            // body height. Scroll only when a single target must still fit below them.
+            val remaining = height - minOf(height / 2, Linen.Size.target.dp.roundToPx())
+            subcompose(true) {
+                Column(Modifier.verticalScroll(rememberScrollState()), content = compact)
+            }.single().measure(room.copy(maxHeight = remaining))
+        }
+        layout(controls.width, maxOf(bounds.minHeight, controls.height)) {
+            controls.placeRelative(0, 0)
+        }
     }
 }
 

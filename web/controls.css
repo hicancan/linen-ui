@@ -109,7 +109,7 @@
 .linen-header-main { column-gap: var(--space-xl); }
 .linen-header-title { max-width: 100%; flex-wrap: nowrap; }
 .linen-header-title .linen-heading { flex: 1; min-width: 0; }
-.linen-utilities { justify-content: end; }
+.linen-utilities { flex: none; max-width: 100%; justify-content: end; }
 .linen-header .linen-subtitle { margin-top: var(--space-xs); }
 .linen-header-main > .linen-actions, .linen-toolbar { margin-inline-start: auto; max-width: 100%; }
 .linen-scope { display: flex; min-width: 0; max-width: 100%; }
@@ -127,6 +127,7 @@
   flex-wrap: wrap;
   column-gap: var(--space-s);
 }
+.linen-header[data-compact] .linen-heading > div > * { min-inline-size: 0; }
 .linen-header[data-compact] :is(.linen-subtitle, .linen-header-navigation) { margin-top: 0; }
 .linen-header[data-compact] .linen-header-main { gap: var(--space-xs) var(--space-m); }
 /* The right-hand controls share an intrinsic column. Keep the navigation

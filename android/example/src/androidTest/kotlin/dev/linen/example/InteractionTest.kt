@@ -2,7 +2,10 @@ package dev.linen.example
 
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,6 +27,25 @@ class InteractionTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         app.waitForIdle()
     }
+
+    @Test fun constrainedHeaderSelectsCompleteControlsAndRestoresThemAfterResize() {
+        var height by mutableStateOf(352.dp)
+        show {
+            Box(Modifier.height(height)) {
+                PageControls(compact = { Box(Modifier.fillMaxWidth().height(96.dp).testTag("small")) }) {
+                    Box(Modifier.fillMaxWidth().height(172.dp).testTag("full"))
+                }
+            }
+        }
+        app.onNodeWithTag("full").assertIsDisplayed().assertHeightIsEqualTo(172.dp)
+        app.runOnIdle { height = 180.dp }
+        app.onNodeWithTag("small").assertIsDisplayed().assertHeightIsEqualTo(96.dp)
+        app.onNodeWithTag("full").assertIsNotDisplayed()
+        app.runOnIdle { height = 352.dp }
+        app.onNodeWithTag("full").assertIsDisplayed().assertHeightIsEqualTo(172.dp)
+        app.onNodeWithTag("small").assertDoesNotExist()
+    }
+
 
     @Test fun searchablePickerStartsAtCurrentValueAndDoesNotSubmitOnCancel() {
         val options = (1..80).map { ChoiceOption(it, "第 $it 组") }
