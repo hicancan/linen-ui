@@ -40,7 +40,7 @@ class InteractionTest {
         app.onNodeWithTag("full").assertIsDisplayed().assertHeightIsEqualTo(172.dp)
         app.runOnIdle { height = 180.dp }
         app.onNodeWithTag("small").assertIsDisplayed().assertHeightIsEqualTo(96.dp)
-        app.onNodeWithTag("full").assertIsNotDisplayed()
+        app.onNodeWithTag("full").assertDoesNotExist()
         app.runOnIdle { height = 352.dp }
         app.onNodeWithTag("full").assertIsDisplayed().assertHeightIsEqualTo(172.dp)
         app.onNodeWithTag("small").assertDoesNotExist()

@@ -6,6 +6,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
@@ -28,15 +32,20 @@ private enum class Part { Leading, Title, Scope, Actions, Utilities, Navigation,
     compact: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val measuringOnly = remember { mutableStateOf(false) }
     SubcomposeLayout(modifier.fillMaxWidth()) { bounds ->
         val room = bounds.copy(minHeight = 0)
         val height = room.maxHeight
         val limit = if (room.hasBoundedHeight) height - minOf((height * .55f).toInt(), 168.dp.roundToPx()) else height
         val full = subcompose(false) {
             val scroll = if (compact == null && room.hasBoundedHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier
-            Column(scroll, content = content)
+            // A measured but unplaced slot still contributes semantics to Compose.
+            val visibility = if (measuringOnly.value) Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false } else Modifier
+            Column(visibility.then(scroll), content = content)
         }.single().measure(room.copy(maxHeight = if (compact == null) limit else Constraints.Infinity))
-        val controls = if (compact == null || full.height <= limit) full else {
+        val fits = compact == null || full.height <= limit
+        measuringOnly.value = !fits
+        val controls = if (compact == null || fits) full else {
             // Keep the compact controls whole even if that leaves less than the preferred
             // body height. Scroll only when a single target must still fit below them.
             val remaining = height - minOf(height / 2, Linen.Size.target.dp.roundToPx())
