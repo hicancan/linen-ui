@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Choice, TextPicker, Confirm, installSurfaceNavigation, presentDialog, Field, LineIcon, Page, PageHeader, Notice, Row, RowGroup, Picker, Sheet, Tabs } from '../index.js';
+import { Button, Choice, TextPicker, Confirm, installSurfaceNavigation, presentDialog, Input, InputGroup, LineIcon, Page, PageHeader, Notice, Row, RowGroup, Picker, Sheet, Tabs } from '../index.js';
 import '../../dist/web/style.css';
 import './contacts.css';
 
@@ -48,14 +48,21 @@ function Contacts() {
       navigation={<Tabs label="联系人范围" items={[{key: 'all', label: '全部'}, {key: 'saved', label: '常用'}]}
         selected={all ? 'all' : 'saved'} onSelect={k => setAll(k === 'all')} />}
       toolbar={<Button variant="text" aria-haspopup="dialog" onClick={() => setMenu('display')}>显示选项</Button>} />
-    <Field ref={field} type="search" label="查找联系人" placeholder="姓名或分工" value={query}
-      onChange={event => setQuery(event.target.value)} />
+    <div className="linen-field">
+      <label htmlFor="contacts-search">查找联系人</label>
+      <InputGroup>
+        <LineIcon name="Search" />
+        <Input id="contacts-search" ref={field} type="search" placeholder="姓名或分工" value={query}
+          onChange={event => setQuery(event.target.value)} />
+        {query && <Button variant="quiet" onClick={() => { setQuery(''); field.current?.focus(); }}>清空搜索</Button>}
+      </InputGroup>
+    </div>
     <div>
       {result.map(p => <Row key={p.id} title={p.name} detail={details && p.detail}
         leading={<span aria-hidden="true" className="initial">{p.name[0]}</span>}
         trailing={<span className="favorite">{saved.includes(p.id) ? '移出常用' : '加入常用'}</span>}
         onClick={() => setPicked(p.id)} />)}
-      {result.length === 0 && <Notice action={query && <Button variant="text" onClick={() => setQuery('')}>清空搜索</Button>}>
+      {result.length === 0 && <Notice>
         {query ? '没有匹配的联系人' : '还没有常用联系人'}</Notice>}
     </div>
     <Notice>{status || `${result.length} 位联系人 · ${result.filter(p => saved.includes(p.id)).length} 位常用`}</Notice>

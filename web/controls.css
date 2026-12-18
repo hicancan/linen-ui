@@ -313,6 +313,39 @@ a.linen-row { text-decoration: none; }
 .linen-field [role=alert] { color: var(--danger); }
 .linen-input { min-width: 0; max-width: 100%; line-height: 1.45; }
 textarea.linen-input { resize: vertical; min-height: 6em; }
+.linen-input-group {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+  padding-inline: var(--space-m);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+.linen-input-group > svg { flex: none; color: var(--muted); pointer-events: none; }
+.linen-input-group:has(> input.linen-input) { height: var(--size-control); }
+.linen-input-group > input.linen-input { align-self: stretch; min-height: 0; padding-block: 0; }
+.linen-input-group > .linen-input-slot { flex: 1; min-width: 0; }
+.linen-input-group > .linen-input-slot > textarea.linen-input { min-height: 0; }
+:is(.linen-input-group, .linen-input-group > .linen-input-slot) > :is(input, textarea).linen-input {
+  flex: 1;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+}
+/* Only the editor lends focus to the frame. A toolbar or a nested picker owns its own focus. */
+.linen-input-group:has(> .linen-input[aria-invalid=true], > .linen-input-slot > .linen-input[aria-invalid=true]) { border-color: var(--danger); }
+.linen-input-group:has(
+  > :is(input, textarea).linen-input:focus,
+  > .linen-input-slot > :is(input, textarea).linen-input:focus
+) {
+  outline: var(--focus-width) solid var(--brand);
+  outline-offset: calc(-1 * var(--focus-width));
+  @media (forced-colors: active) { outline-color: Highlight; }
+  & :is(input, textarea).linen-input:focus { outline: none; }
+}
 .linen-select:not([multiple], [size]) {
   appearance: none;
   padding-inline-end: calc(var(--space-l) + 1em);
@@ -550,6 +583,7 @@ dialog.linen-overlay {
 }
 @media (pointer: coarse) {
   .linen-tabs button, .linen-button, .linen-input { min-height: var(--size-target); }
+  .linen-input-group:has(> input.linen-input) { height: var(--size-target); }
   .linen-choice button { min-height: calc(var(--size-target) - 6px); }
 }
 /* The native disclosure owns keyboard input, expansion and accessibility.

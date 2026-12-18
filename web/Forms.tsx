@@ -1,4 +1,4 @@
-import { useId, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { useId, type ComponentPropsWithRef, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 
 /** Unlabelled building blocks for controls already inside a label or an input group. */
 export function Input({className = '', ...props}: ComponentPropsWithRef<'input'>) {
@@ -7,6 +7,34 @@ export function Input({className = '', ...props}: ComponentPropsWithRef<'input'>
 
 export function Textarea({className = '', ...props}: ComponentPropsWithRef<'textarea'>) {
   return <textarea className={`linen-input ${className}`} {...props} />;
+}
+
+type InputGroupProps =
+  | ({ as?: 'div' } & ComponentPropsWithRef<'div'>)
+  | ({ as: 'form' } & ComponentPropsWithRef<'form'>);
+
+function frame<T extends HTMLElement>({className = '', onMouseDown}: HTMLAttributes<T>) {
+  return { className: `linen-input-group ${className}`, onMouseDown(event: MouseEvent<T>) {
+    onMouseDown?.(event);
+    if (event.defaultPrevented || event.button !== 0) return;
+    const slot = event.currentTarget.querySelector(':scope > .linen-input-slot');
+    if (event.target !== event.currentTarget && event.target !== slot) return;
+    const editor = event.currentTarget.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      ':is(:scope, :scope > .linen-input-slot) > :is(input, textarea).linen-input:enabled');
+    if (!editor) return;
+    event.preventDefault();
+    editor.focus();
+  }};
+}
+
+/** One editor, optional decoration and independent actions. Leave native selection and buttons alone. */
+export function InputGroup(props: InputGroupProps) {
+  if (props.as === 'form') {
+    const {as, ...form} = props;
+    return <form {...form} {...frame(form)} />;
+  }
+  const {as, ...group} = props;
+  return <div {...group} {...frame(group)} />;
 }
 
 export function Select({className = '', ...props}: ComponentPropsWithRef<'select'>) {

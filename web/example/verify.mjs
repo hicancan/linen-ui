@@ -112,7 +112,34 @@ try {
     await key('Tab');
     const search = page.getByRole('searchbox', { name: '查找联系人' });
     assert(await focused(search));
+    const frame = page.locator('.linen-input-group');
+    const outline = locator => locator.evaluate(node => getComputedStyle(node).outlineStyle);
+    assert.equal(await outline(search), 'none');
+    const hasFocusRing = (locator, color) => locator.evaluate((node, color) => {
+      const style = getComputedStyle(node);
+      const sample = document.createElement('span');
+      sample.style.color = color;
+      node.append(sample);
+      const expected = getComputedStyle(sample).color;
+      sample.remove();
+      return style.outlineStyle === 'solid' && style.outlineWidth === '2px' && style.outlineOffset === '-2px'
+        && style.outlineColor === expected;
+    }, color);
+    assert(await hasFocusRing(frame, 'var(--brand)'));
     await search.fill('林');
+    await key('Tab');
+    const clear = button('清空搜索');
+    assert(await focused(clear));
+    assert.equal(await outline(clear), 'solid');
+    assert.equal(await outline(frame), 'none');
+    const icon = await frame.locator('svg').boundingBox();
+    await page.mouse.click(icon.x + icon.width / 2, icon.y + icon.height / 2);
+    assert(await focused(search));
+    await key('Tab');
+    await frame.click({ position: { x: 4, y: 18 } });
+    assert(await focused(search));
+    await key('Tab');
+    assert(await focused(clear));
     await key('Tab'); assert(await focused(person));
     await key('Enter');
     const confirm = page.getByRole('dialog', { name: '加入常用联系人？' });
@@ -125,7 +152,9 @@ try {
     await key('Tab'); assert(await focused(button('加入')));
     await key('Enter');
     await page.getByRole('status').filter({ hasText: '已将林溪加入' }).waitFor();
-    await search.fill('无匹配'); await button('清空搜索').click();
+    await search.fill('无匹配'); await clear.click();
+    assert(await focused(search));
+    assert.equal(await search.inputValue(), '');
     await button('深色').click(); await person.click();
     await page.getByRole('dialog', { name: '移出常用联系人？' }).waitFor();
     await page.screenshot({ path: resolve(out, `confirm-${width}.png`) });
@@ -174,6 +203,23 @@ try {
       assert(await focused(button('键盘操作')));
     }
     assert.equal(await page.evaluate(() => window.pageBack), 0);
+    await page.evaluate(() => {
+      const composer = document.createElement('form');
+      composer.className = 'linen-input-group';
+      composer.innerHTML = '<div class="linen-input-slot"><textarea class="linen-input" aria-label="留言"></textarea></div>'
+        + '<div><input class="linen-input" aria-label="筛选"></div>';
+      document.body.append(composer);
+    });
+    const composer = page.locator('form.linen-input-group');
+    const message = page.getByRole('textbox', { name: '留言' });
+    await message.focus();
+    assert(await hasFocusRing(composer, 'var(--brand)'));
+    await page.emulateMedia({ forcedColors: 'active' });
+    assert(await hasFocusRing(composer, 'Highlight'));
+    assert.equal(await outline(message), 'none');
+    await key('Tab');
+    assert.equal(await outline(composer), 'none');
+    assert.equal(await outline(page.getByRole('textbox', { name: '筛选' })), 'solid');
     await page.evaluate(() => { history.pushState({ page: 2 }, ''); history.back(); });
     await page.waitForFunction(() => window.pageBack === 1);
     assert.deepEqual(errors, []);
