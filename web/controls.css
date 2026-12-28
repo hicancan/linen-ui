@@ -239,6 +239,12 @@
 .linen-icon { flex: none; vertical-align: middle; }
 .linen-row > .linen-icon { color: var(--muted); }
 .linen-summary { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.linen-row[data-truncate] > .linen-summary > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 a.linen-row { text-decoration: none; }
 .linen-row-value { max-inline-size: 43%; overflow-wrap: anywhere; text-align: end; color: var(--muted); font-size: var(--type-label-size); }
 .linen-row:dir(rtl) > svg:last-child { scale: -1 1; }

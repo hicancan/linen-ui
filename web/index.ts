@@ -4,6 +4,7 @@ export * from './Forms.js';
 export * from './Picker.js';
 export * from './LineIcon.js';
 export * from './PageHeader.js';
+export * from './Pagination.js';
 export * from './Choice.js';
 export * from './Panel.js';
 export * from './Sheet.js';

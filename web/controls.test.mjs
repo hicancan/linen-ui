@@ -2,8 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as el } from 'react';
 import { renderToStaticMarkup as render } from 'react-dom/server';
-import { Row, Picker, StatusView, PageHeader, Tabs, Choice, ToggleGroup, TextFilter, TextPicker, LineIcon, Button, Field, SelectField, TextareaField, Switch, Confirm, Notice, SegmentedProgress } from '../dist/web/index.js';
+import { Row, Pagination, Picker, StatusView, PageHeader, Tabs, Choice, ToggleGroup, TextFilter, TextPicker, LineIcon, Button, Field, SelectField, TextareaField, Switch, Confirm, Notice, SegmentedProgress } from '../dist/web/index.js';
 import { theme, variables } from '../tokens/theme.mjs';
+
+test('pagination keeps the selected page and identifies both actions before measuring the column', () => {
+  const pager = (page, pageCount, disabled = false) => render(el(Pagination,
+    { page, pageCount, disabled, label: 'Results', previousLabel: 'Previous', nextLabel: 'Next', onPage() {} }));
+  assert.equal(pager(1, 0), '');
+  assert.equal(pager(1, 1), '');
+  for (const page of [1, 214, 9999]) {
+    const markup = pager(page, 9999);
+    assert.match(markup, /<nav [^>]*aria-label="Results"/);
+    assert.match(markup, new RegExp('aria-current="page"[^>]*>' + page + '<'));
+    assert.equal(/aria-label="Previous"[^>]*disabled/.test(markup), page === 1);
+    assert.equal(/aria-label="Next"[^>]*disabled/.test(markup), page === 9999);
+    assert.equal(pager(page, 9999, true).match(/disabled=""/g).length, 3);
+  }
+});
 
 function brightness(hex) {
   const channels = hex.slice(1).match(/../g).map(s => parseInt(s, 16) / 255)

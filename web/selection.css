@@ -1,3 +1,32 @@
+.linen-pagination {
+  display: flex;
+  justify-content: center;
+  container: linen-pages / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.linen-pagination .linen-button[data-variant=quiet] {
+  flex: none;
+  min-width: var(--size-target);
+  min-height: var(--size-target);
+  padding-inline: var(--space-xs);
+  white-space: nowrap;
+  gap: var(--space-xs);
+  color: var(--muted);
+  box-sizing: border-box;
+}
+.linen-pagination .linen-button[data-variant=quiet][aria-current=page] {
+  color: var(--ink);
+  font-weight: 600;
+  border-radius: 0;
+  box-shadow: inset 0 -2px currentColor;
+}
+.linen-pagination button:first-child svg, .linen-pagination:dir(rtl) button:last-child svg { scale: -1 1; }
+.linen-pagination:dir(rtl) button:first-child svg { scale: 1; }
+.linen-pagination button span { max-inline-size: 16cqi; overflow: hidden; text-overflow: ellipsis; }
+@container linen-pages (width < 26em) {
+  .linen-pagination button span { display: none; }
+}
+
 .linen-tabs, .linen-choice, .linen-filter {
   display: flex;
   align-items: stretch;

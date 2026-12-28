@@ -111,6 +111,33 @@ data class ChoiceOption<T>(
     }
 }
 
+/** A controlled, one-based page window. Keep both arrows and the current page in view. */
+@Composable fun Pagination(
+    page: Int, pageCount: Int, label: String, previousLabel: String, nextLabel: String,
+    modifier: Modifier = Modifier, onPage: (Int) -> Unit,
+) {
+    if (pageCount <= 1) return
+    val current = page.coerceIn(1, pageCount)
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Linen.Space.s.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        StepAction(previousLabel, previous = true, enabled = current > 1) { onPage(current - 1) }
+        BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            val gap = Linen.Space.m.dp
+            val style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            val digits = rememberTextMeasurer().measure(pageCount.toString(), style, softWrap = false).size.width
+            val count = with(LocalDensity.current) {
+                val slot = maxOf(Linen.Size.target.dp.roundToPx(), digits)
+                val extra = (constraints.maxWidth - slot).coerceAtLeast(0) / (slot + gap.roundToPx())
+                minOf(pageCount, 5, 1 + extra)
+            }
+            val first = (current - (count - 1) / 2).coerceIn(1, pageCount - count + 1)
+            val items = List(count) { index -> (first + index).let { it to it.toString() } }
+            TextStrip(items, current, label, true, gap, null, tabs = false, onPage)
+        }
+        StepAction(nextLabel, previous = false, enabled = current < pageCount) { onPage(current + 1) }
+    }
+}
+
 @Composable private fun <T> TextStrip(
     items: List<Pair<T, String>>, selected: T, label: String, enabled: Boolean, gap: Dp,
     separateBefore: T?, tabs: Boolean, onSelect: (T) -> Unit,
